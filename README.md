@@ -8,6 +8,12 @@
 
 ![fish_rice icon](assets/icon/app_icon.png)
 
+### 品牌标记
+
+「emoji 风格」的胖鲸鱼 + 米饭碗：圆滚滚的蓝色鲸鱼带着大眼睛、腮红和微笑，头顶喷着小水花；下方是盛满白米饭的白瓷碗，碗身一圈蓝色花纹。造型故意贴近 🐳 与 🍚 的视觉语言，饱满圆润，16px 下依然可辨识。
+
+源文件由 `flutter test tool/icon_gen_test.dart` 生成，再用 `flutter pub run flutter_launcher_icons:main` 分发到各平台。
+
 ## 界面
 
 ![规划器](docs/screenshots/planner.png)
@@ -16,7 +22,7 @@
 
 ![方案对比](docs/screenshots/scenarios.png)
 
-> 截图为填写示例数据后的效果；首次启动时预算、调用画像与混搭均为空。
+> 截图为填写示例数据后的效果；首次启动时预算与混搭为空，调用画像默认使用「OpenCode Go 典型」。
 
 
 ## 功能
@@ -34,7 +40,7 @@
 - **模型对比**：同预算下所有模型的可用 token 排行、有效单价表、目标 token 反算预算。
 - **模型库**：内置 32 个来自 opencode.ai/console/go Pricing 的模型（美元原价，折扣忽略）；支持搜索、渠道过滤、隐藏/显示、自定义模型、双币种价格、折扣、加价倍数与峰谷倍数。
 - **渠道**：内置 OpenCode Go；可自行添加 DeepSeek 等渠道，模型可归属到任意渠道。
-- **只带模型库**：不预置预算、缓存率、输入输出或混搭，首次启动只有模型库，计算参数全部手动提供。
+- **只带模型库**：不预置预算与混搭；调用画像提供可切换的预设，其余计算参数由你填写。
 - **本地优先**：价格、方案、主题全部保存在本机（shared_preferences），不联网。
 - **桌面 + 移动**：macOS / Windows / Android 为主，Web / Linux / iOS 为次级支持。
 

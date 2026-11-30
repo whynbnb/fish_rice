@@ -9,7 +9,15 @@ import 'package:material_ui/material_ui.dart';
 const _background = LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Color(0xFF1B4A6E), Color(0xFF081E2F)],
+  colors: [Color(0xFF1C5878), Color(0xFF0B2A3E), Color(0xFF061523)],
+  stops: [0, 0.55, 1],
+);
+
+const _glow = RadialGradient(
+  center: Alignment.topLeft,
+  radius: 1.15,
+  colors: [Color(0x2C7FB3FF), Color(0x002C7FB3)],
+  stops: [0, 0.62],
 );
 
 Future<void> capture(
@@ -55,7 +63,16 @@ void main() {
       tester,
       Container(
         decoration: const BoxDecoration(gradient: _background),
-        child: const Center(child: FishRiceArt(size: 800)),
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: _glow),
+              ),
+            ),
+            const Center(child: FishRiceArt(size: 800)),
+          ],
+        ),
       ),
       'assets/icon/app_icon.png',
     );
@@ -86,7 +103,7 @@ void main() {
               ),
             ],
           ),
-          child: const FishRiceArt(size: 732),
+          child: const Center(child: FishRiceArt(size: 732)),
         ),
       ),
       'assets/icon/app_icon_macos.png',
