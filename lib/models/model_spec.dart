@@ -64,6 +64,7 @@ class ModelSpec {
   final String note;
   final int colorIndex;
   final bool builtIn;
+  final bool hidden;
 
   const ModelSpec({
     required this.id,
@@ -75,6 +76,7 @@ class ModelSpec {
     this.note = '',
     this.colorIndex = 0,
     this.builtIn = false,
+    this.hidden = false,
   });
 
   TokenPricing pricingFor(Currency currency) =>
@@ -96,6 +98,7 @@ class ModelSpec {
     String? note,
     int? colorIndex,
     bool? builtIn,
+    bool? hidden,
   }) =>
       ModelSpec(
         id: id ?? this.id,
@@ -107,6 +110,7 @@ class ModelSpec {
         note: note ?? this.note,
         colorIndex: colorIndex ?? this.colorIndex,
         builtIn: builtIn ?? this.builtIn,
+        hidden: hidden ?? this.hidden,
       );
 
   Map<String, dynamic> toJson() => {
@@ -119,6 +123,7 @@ class ModelSpec {
         'note': note,
         'colorIndex': colorIndex,
         'builtIn': builtIn,
+        'hidden': hidden,
       };
 
   factory ModelSpec.fromJson(Map<String, dynamic> json) => ModelSpec(
@@ -133,6 +138,7 @@ class ModelSpec {
         note: (json['note'] ?? '').toString(),
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
         builtIn: json['builtIn'] == true,
+        hidden: json['hidden'] == true,
       );
 }
 

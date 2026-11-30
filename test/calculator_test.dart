@@ -61,30 +61,43 @@ void main() {
     expect(peak.totalSpend, closeTo(100, 0.01));
   });
 
-  test('GLM 是 DeepSeek 的 2 倍', () {
-    const mix = [MixEntry(modelId: 'glm-2x', weight: 1)];
-    final plan = computePlan(config: baseConfig(mix: mix), models: models);
-    expect(plan.usages.single.multiplier, closeTo(2, 1e-9));
+  test('倍率等于有效单价之比', () {
+    final ds = models.firstWhere((m) => m.id == kBaseModelId);
+    final glm = models.firstWhere((m) => m.id == 'glm-5.3');
+    final config = baseConfig();
+    final expected = effectiveUnitCost(glm, config) /
+        effectiveUnitCost(ds, config);
+    final plan = computePlan(
+      config: baseConfig(mix: const [MixEntry(modelId: 'glm-5.3', weight: 1)]),
+      models: models,
+    );
+    expect(expected, greaterThan(1));
+    expect(plan.usages.single.multiplier, closeTo(expected, 1e-9));
   });
 
   test('预算份额混搭：每份预算各自算 token', () {
     const mix = [
       MixEntry(modelId: kBaseModelId, weight: 0.7),
-      MixEntry(modelId: 'glm-2x', weight: 0.3),
+      MixEntry(modelId: 'glm-5.3', weight: 0.3),
     ];
     final plan = computePlan(config: baseConfig(mix: mix), models: models);
     expect(plan.usages.length, 2);
     expect(plan.usages[0].spend, closeTo(70, 0.001));
     expect(plan.usages[1].spend, closeTo(30, 0.001));
-    final ds = plan.usages[0];
-    final glm = plan.usages[1];
-    expect(ds.totalTokens / glm.totalTokens, closeTo(70 / 30 * 2, 0.01));
+    final dsModel = models.firstWhere((m) => m.id == kBaseModelId);
+    final glmModel = models.firstWhere((m) => m.id == 'glm-5.3');
+    final expectedRatio = 70 * effectiveUnitCost(glmModel, baseConfig()) /
+        (30 * effectiveUnitCost(dsModel, baseConfig()));
+    expect(
+      plan.usages[0].totalTokens / plan.usages[1].totalTokens,
+      closeTo(expectedRatio, 0.01),
+    );
   });
 
   test('用量份额混搭：总成本等于预算', () {
     const mix = [
       MixEntry(modelId: kBaseModelId, weight: 0.7),
-      MixEntry(modelId: 'glm-2x', weight: 0.3),
+      MixEntry(modelId: 'glm-5.3', weight: 0.3),
     ];
     final plan = computePlan(
       config: baseConfig(mix: mix, mode: MixMode.usageShare),
@@ -95,11 +108,20 @@ void main() {
   });
 
   test('人民币价格独立生效', () {
-    final plan = computePlan(
-      config: baseConfig(currency: Currency.cny),
-      models: models,
+    const custom = ModelSpec(
+      id: 'cny-test',
+      name: 'CNY Test',
+      vendor: 'Test',
+      cny: TokenPricing(cacheInput: 0.02, input: 1, output: 4),
+      usd: TokenPricing(cacheInput: 0.003, input: 0.15, output: 0.6),
     );
-    // 每条请求 = (20000*(0.6*0.02+0.4*1) + 2000*4)/1e6 = (0.00824*20000+8000)/1e6
+    final plan = computePlan(
+      config: baseConfig(
+        currency: Currency.cny,
+        mix: const [MixEntry(modelId: 'cny-test', weight: 1)],
+      ),
+      models: const [custom],
+    );
     expect(plan.totalSpend, closeTo(100, 0.01));
     expect(plan.totalTokens, greaterThan(0));
   });

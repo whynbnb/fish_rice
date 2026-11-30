@@ -26,9 +26,9 @@ class PlannerPage extends StatelessWidget {
           children: [
             _BudgetCard(state: state),
             const SizedBox(height: 16),
-            _ParamsCard(state: state),
-            const SizedBox(height: 16),
             _MixCard(state: state),
+            const SizedBox(height: 16),
+            _ParamsCard(state: state),
           ],
         );
 
@@ -70,9 +70,9 @@ class PlannerPage extends StatelessWidget {
                     const SizedBox(height: 16),
                     PlanResultCard(state: state, plan: plan),
                     const SizedBox(height: 16),
-                    _ParamsCard(state: state),
-                    const SizedBox(height: 16),
                     _MixCard(state: state),
+                    const SizedBox(height: 16),
+                    _ParamsCard(state: state),
                     const SizedBox(height: 16),
                     PlanBreakdownCard(state: state, plan: plan),
                   ],
@@ -341,7 +341,7 @@ class _MixCard extends StatelessWidget {
     final totalWeight =
         entries.fold<double>(0, (sum, entry) => sum + entry.weight);
     final available = [
-      for (final model in state.models)
+      for (final model in state.visibleModels)
         if (!entries.any((entry) => entry.modelId == model.id)) model,
     ];
 

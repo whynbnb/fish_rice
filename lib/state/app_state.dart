@@ -17,7 +17,14 @@ class AppState extends ChangeNotifier {
   PlannerConfig config = const PlannerConfig();
   bool loaded = false;
 
-  PlanResult get plan => computePlan(config: config, models: models);
+  List<ModelSpec> get visibleModels => [
+        for (final model in models)
+          if (!model.hidden) model,
+      ];
+
+  int get hiddenCount => models.where((model) => model.hidden).length;
+
+  PlanResult get plan => computePlan(config: config, models: visibleModels);
 
   Currency get currency => config.currency;
 
@@ -149,8 +156,26 @@ class AppState extends ChangeNotifier {
       for (final entry in config.mix)
         if (entry.modelId != id) entry,
     ];
-    if (nextMix.isNotEmpty) {
+    if (nextMix.length != config.mix.length) {
       config = config.copyWith(mix: nextMix);
+    }
+    _changed();
+  }
+
+  void toggleModelVisibility(String id) {
+    final index = models.indexWhere((model) => model.id == id);
+    if (index < 0) return;
+    final model = models[index];
+    final next = [...models];
+    next[index] = model.copyWith(hidden: !model.hidden);
+    models = next;
+    if (!model.hidden) {
+      config = config.copyWith(
+        mix: [
+          for (final entry in config.mix)
+            if (entry.modelId != id) entry,
+        ],
+      );
     }
     _changed();
   }
@@ -167,12 +192,7 @@ class AppState extends ChangeNotifier {
 
   void resetCatalog() {
     models = defaultModelCopy();
-    config = config.copyWith(
-      mix: const [
-        MixEntry(modelId: kBaseModelId, weight: 0.7),
-        MixEntry(modelId: 'glm-2x', weight: 0.3),
-      ],
-    );
+    config = config.copyWith(mix: const []);
     _changed();
   }
 

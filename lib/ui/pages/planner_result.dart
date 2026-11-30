@@ -28,12 +28,9 @@ class PlanResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SectionHeader(
-              title: '可用 token',
-              subtitle: '填好预算和参数后这里会给出结果',
-            ),
+            const SectionHeader(title: '可用 token'),
             const EmptyHint(
-              message: '还没有可用模型。到「模型库」添加价格，或恢复默认。',
+              message: '填写预算与调用画像，并在混搭中添加模型后显示结果。',
               icon: Icons.water_drop_outlined,
             ),
           ],

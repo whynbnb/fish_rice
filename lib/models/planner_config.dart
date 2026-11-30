@@ -48,18 +48,15 @@ class PlannerConfig {
   final List<MixEntry> mix;
 
   const PlannerConfig({
-    this.budget = 100,
+    this.budget = 0,
     this.currency = Currency.usd,
-    this.cacheHitRate = 0.6,
-    this.inputPerRequest = 20000,
-    this.outputPerRequest = 2000,
+    this.cacheHitRate = 0,
+    this.inputPerRequest = 0,
+    this.outputPerRequest = 0,
     this.peakShare = 0,
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
-    this.mix = const [
-      MixEntry(modelId: kBaseModelId, weight: 0.7),
-      MixEntry(modelId: 'glm-2x', weight: 0.3),
-    ],
+    this.mix = const [],
   });
 
   PlannerConfig copyWith({
@@ -107,23 +104,18 @@ class PlannerConfig {
       }
     }
     return PlannerConfig(
-      budget: _asDouble(json['budget'], 100),
+      budget: _asDouble(json['budget'], 0),
       currency: Currency.fromName(json['currency'] as String?),
-      cacheHitRate: _asDouble(json['cacheHitRate'], 0.6).clamp(0, 1),
-      inputPerRequest: _asDouble(json['inputPerRequest'], 20000),
-      outputPerRequest: _asDouble(json['outputPerRequest'], 2000),
+      cacheHitRate: _asDouble(json['cacheHitRate'], 0).clamp(0, 1),
+      inputPerRequest: _asDouble(json['inputPerRequest'], 0),
+      outputPerRequest: _asDouble(json['outputPerRequest'], 0),
       peakShare: _asDouble(json['peakShare'], 0).clamp(0, 1),
       periodDays: (json['periodDays'] as num?)?.toInt() ?? 30,
       mixMode: MixMode.values.firstWhere(
         (m) => m.name == json['mixMode'],
         orElse: () => MixMode.budgetShare,
       ),
-      mix: mix.isEmpty
-          ? const [
-              MixEntry(modelId: kBaseModelId, weight: 0.7),
-              MixEntry(modelId: 'glm-2x', weight: 0.3),
-            ]
-          : mix,
+      mix: mix,
     );
   }
 }

@@ -9,10 +9,19 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/inputs.dart';
 
-class ModelsPage extends StatelessWidget {
+class ModelsPage extends StatefulWidget {
   final AppState state;
 
   const ModelsPage({super.key, required this.state});
+
+  @override
+  State<ModelsPage> createState() => _ModelsPageState();
+}
+
+class _ModelsPageState extends State<ModelsPage> {
+  String _query = '';
+
+  AppState get state => widget.state;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +29,14 @@ class ModelsPage extends StatelessWidget {
         (state.models.isNotEmpty ? state.models.first : null);
     final baseUnit =
         base == null ? 0.0 : effectiveUnitCost(base, state.config);
+    final models = [
+      for (final model in state.models)
+        if (_query.isEmpty ||
+            model.name.toLowerCase().contains(_query) ||
+            model.vendor.toLowerCase().contains(_query) ||
+            model.id.toLowerCase().contains(_query))
+          model,
+    ];
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -61,6 +78,13 @@ class ModelsPage extends StatelessWidget {
                               message:
                                   '价格为每百万 token，可随时编辑；混合单价按当前调用画像实时计算。',
                             ),
+                            const SizedBox(width: 6),
+                            Pill(
+                              text:
+                                  '可见 ${state.visibleModels.length} / ${state.models.length}',
+                              color: AppColors.aqua,
+                              outlined: true,
+                            ),
                           ],
                         ),
                       ],
@@ -97,10 +121,36 @@ class ModelsPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      hintText: '搜索模型',
+                      prefixIcon: Icon(Icons.search_rounded, size: 18),
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                    ),
+                    style: const TextStyle(fontSize: 13),
+                    onChanged: (value) =>
+                        setState(() => _query = value.trim().toLowerCase()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               if (state.models.isEmpty)
                 const EmptyHint(
                   message: '模型库是空的。添加一个模型，或者到设置里恢复默认。',
                   icon: Icons.dns_outlined,
+                )
+              else if (models.isEmpty)
+                const EmptyHint(
+                  message: '没有匹配的模型。',
+                  icon: Icons.search_off_rounded,
                 )
               else
                 LayoutBuilder(
@@ -113,7 +163,7 @@ class ModelsPage extends StatelessWidget {
                       spacing: 16,
                       runSpacing: 16,
                       children: [
-                        for (final model in state.models)
+                        for (final model in models)
                           SizedBox(
                             width: width,
                             child: _ModelCard(
@@ -213,6 +263,24 @@ class _ModelCard extends StatelessWidget {
                   color: AppColors.whale,
                   icon: Icons.anchor_rounded,
                 ),
+              if (model.hidden)
+                const Pill(text: '已隐藏', outlined: true),
+              IconButton(
+                onPressed: () => state.toggleModelVisibility(model.id),
+                icon: Icon(
+                  model.hidden
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 17,
+                ),
+                tooltip: model.hidden ? '显示模型' : '隐藏模型',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 30,
+                  minHeight: 30,
+                ),
+              ),
               PopupMenuButton<String>(
                 tooltip: '操作',
                 icon: Icon(
@@ -730,6 +798,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       colorIndex:
           widget.model?.colorIndex ?? widget.state.nextColorIndex(),
       builtIn: widget.model?.builtIn ?? false,
+      hidden: widget.model?.hidden ?? false,
     );
     widget.state.saveModel(model);
     Navigator.of(context).pop();

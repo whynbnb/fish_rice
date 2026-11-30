@@ -20,13 +20,13 @@ class ComparePage extends StatelessWidget {
     final config = state.config;
     final entries = <_CompareEntry>[];
 
-    for (final model in state.models) {
+    for (final model in state.visibleModels) {
       final result = computePlan(
         config: config.copyWith(
           mix: [MixEntry(modelId: model.id, weight: 1)],
           mixMode: MixMode.budgetShare,
         ),
-        models: state.models,
+        models: state.visibleModels,
       );
       if (result.usages.isEmpty) continue;
       entries.add(_CompareEntry(model: model, result: result));
@@ -77,7 +77,7 @@ class ComparePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     if (entries.isEmpty)
-                      const EmptyHint(message: '模型库是空的，先去添加模型')
+                      const EmptyHint(message: '模型库没有可见模型，先到模型库开启或添加')
                     else
                       for (var i = 0; i < entries.length; i++) ...[
                         _CompareRow(
@@ -490,7 +490,7 @@ class _ReverseCardState extends State<_ReverseCard> {
     final scheme = Theme.of(context).colorScheme;
     final config = widget.state.config;
     final rows = <(ModelSpec, double)>[];
-    for (final model in widget.state.models) {
+    for (final model in widget.state.visibleModels) {
       final unit = effectiveUnitCost(model, config);
       if (unit <= 0) continue;
       rows.add((model, _target / 1e6 * unit));

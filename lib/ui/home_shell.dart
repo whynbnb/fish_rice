@@ -19,10 +19,8 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-const int kInitialTab = 0;
-
 class _HomeShellState extends State<HomeShell> {
-  int _index = kInitialTab;
+  int _index = 0;
 
   static const _destinations = [
     _Destination('规划器', Icons.donut_large_rounded, Icons.donut_large_outlined),

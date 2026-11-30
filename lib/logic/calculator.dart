@@ -109,10 +109,6 @@ PlanResult computePlan({
     for (final entry in config.mix)
       if (entry.weight > 0 && byId.containsKey(entry.modelId)) entry,
   ];
-  if (entries.isEmpty && models.isNotEmpty) {
-    entries.add(MixEntry(modelId: models.first.id, weight: 1));
-  }
-
   final totalWeight = entries.fold<double>(0, (sum, e) => sum + e.weight);
   final budget = math.max(0.0, config.budget);
   final inputPerRequest = math.max(1.0, config.inputPerRequest);
