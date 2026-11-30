@@ -174,18 +174,6 @@ class _Sidebar extends StatelessWidget {
             ),
           const Spacer(),
           _SidebarSummary(state: state, plan: plan),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              'tier 1 · macOS / Windows / Android',
-              style: TextStyle(
-                fontSize: 9,
-                height: 1.4,
-                color: scheme.onSurface.withValues(alpha: 0.3),
-              ),
-            ),
-          ),
         ],
       ),
     );

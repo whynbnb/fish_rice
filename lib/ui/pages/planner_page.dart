@@ -38,8 +38,6 @@ class PlannerPage extends StatelessWidget {
             PlanResultCard(state: state, plan: plan),
             const SizedBox(height: 16),
             PlanBreakdownCard(state: state, plan: plan),
-            const SizedBox(height: 16),
-            _TipCard(state: state),
           ],
         );
 
@@ -77,8 +75,6 @@ class PlannerPage extends StatelessWidget {
                     _MixCard(state: state),
                     const SizedBox(height: 16),
                     PlanBreakdownCard(state: state, plan: plan),
-                    const SizedBox(height: 16),
-                    _TipCard(state: state),
                   ],
                 ],
               ),
@@ -97,7 +93,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width > 700;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -116,20 +111,17 @@ class _Header extends StatelessWidget {
                           letterSpacing: -0.8,
                         ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  const InfoHint(
+                    message: '设定预算与缓存率，算出这条大肥鱼还能吃掉多少米饭。',
+                  ),
+                  const SizedBox(width: 8),
                   const Pill(
                     text: 'token plan',
                     color: AppColors.aqua,
                     icon: Icons.auto_awesome_rounded,
                   ),
                 ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '设定预算与缓存率，算出这条大肥鱼还能吃掉多少米饭。',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.55),
-                    ),
               ),
             ],
           ),
@@ -165,11 +157,7 @@ class _BudgetCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: SectionHeader(
-                  title: '目标预算',
-                  subtitle: '这笔钱打算喂给哪个 coding plan',
-                  trailing: null,
-                ),
+                child: const SectionHeader(title: '目标预算'),
               ),
               SegmentedButton<Currency>(
                 segments: const [
@@ -273,7 +261,7 @@ class _ParamsCard extends StatelessWidget {
         children: [
           const SectionHeader(
             title: '调用画像',
-            subtitle: '越贴近真实使用，估算越准',
+            hint: '缓存命中率、输入输出比例和峰时占比越接近真实使用，估算越准。',
           ),
           const SizedBox(height: 18),
           LabeledSlider(
@@ -284,7 +272,7 @@ class _ParamsCard extends StatelessWidget {
             max: 1,
             divisions: 100,
             onChanged: state.setCacheHitRate,
-            hint: '缓存命中的输入按 cache input 计价，通常便宜一个数量级',
+            info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
           ),
           const SizedBox(height: 6),
           Row(
@@ -325,7 +313,7 @@ class _ParamsCard extends StatelessWidget {
             max: 1,
             divisions: 20,
             onChanged: state.setPeakShare,
-            hint: '峰时价格按各模型倍数计算（DeepSeek 为 2×）',
+            info: '峰时价格 = 平时价格 × 各模型的峰时倍数；DeepSeek 为 2×。',
           ),
         ],
       ),
@@ -364,10 +352,10 @@ class _MixCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: SectionHeader(
                   title: '模型混搭',
-                  subtitle: config.mixMode.hint,
+                  hint: '按预算分：把目标金额按权重切给每个模型；按用量分：按 token 使用比例混搭，自动分摊费用。',
                 ),
               ),
               SegmentedButton<MixMode>(
@@ -573,40 +561,6 @@ class _MixRow extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TipCard extends StatelessWidget {
-  final AppState state;
-
-  const _TipCard({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return GlassCard(
-      padding: const EdgeInsets.all(18),
-      fill: scheme.primary.withValues(alpha: 0.06),
-      borderColor: scheme.primary.withValues(alpha: 0.16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.lightbulb_outline_rounded, size: 18, color: scheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              '倍率的本质是有效单价之比：把缓存命中率、输入输出比例和峰时占比代入后，'
-              'GLM 2× 表示同样的钱只能买到 DeepSeek 一半的 token。混搭时按你选择的份额分配预算或用量。',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
-                    height: 1.55,
-                    color: scheme.onSurface.withValues(alpha: 0.62),
-                  ),
-            ),
           ),
         ],
       ),

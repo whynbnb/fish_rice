@@ -137,15 +137,55 @@ class GlassCard extends StatelessWidget {
   }
 }
 
+class InfoHint extends StatelessWidget {
+  final String message;
+
+  const InfoHint({super.key, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Tooltip(
+      message: message,
+      triggerMode: TooltipTriggerMode.tap,
+      waitDuration: const Duration(milliseconds: 180),
+      showDuration: const Duration(seconds: 9),
+      preferBelow: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1C3C51) : const Color(0xFF183A4E),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      textStyle: const TextStyle(
+        color: Colors.white,
+        fontSize: 11.5,
+        height: 1.45,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(
+          Icons.info_outline_rounded,
+          size: 14,
+          color: scheme.onSurface.withValues(alpha: 0.38),
+        ),
+      ),
+    );
+  }
+}
+
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final String? hint;
   final Widget? trailing;
 
   const SectionHeader({
     super.key,
     required this.title,
     this.subtitle,
+    this.hint,
     this.trailing,
   });
 
@@ -159,9 +199,16 @@ class SectionHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  if (hint != null) InfoHint(message: hint!),
+                ],
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 4),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'common.dart';
+
 import '../../models/model_spec.dart';
 
 double? parseCompactNumber(String raw) {
@@ -213,6 +215,7 @@ class LabeledSlider extends StatelessWidget {
   final double max;
   final ValueChanged<double> onChanged;
   final String? hint;
+  final String? info;
   final int? divisions;
 
   const LabeledSlider({
@@ -224,6 +227,7 @@ class LabeledSlider extends StatelessWidget {
     required this.max,
     required this.onChanged,
     this.hint,
+    this.info,
     this.divisions,
   });
 
@@ -243,6 +247,8 @@ class LabeledSlider extends StatelessWidget {
                     ),
               ),
             ),
+            if (info != null) InfoHint(message: info!),
+            const SizedBox(width: 4),
             Text(
               valueText,
               style: TextStyle(

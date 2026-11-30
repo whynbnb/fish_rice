@@ -524,7 +524,6 @@ class PlanBreakdownCard extends StatelessWidget {
         children: [
           SectionHeader(
             title: '模型明细',
-            subtitle: '当前混搭下，每个模型各自能吃掉多少',
             trailing: Pill(
               text: state.config.mixMode.label,
               color: scheme.primary,

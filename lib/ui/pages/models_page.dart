@@ -16,7 +16,6 @@ class ModelsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final base = state.modelById(kBaseModelId) ??
         (state.models.isNotEmpty ? state.models.first : null);
     final baseUnit =
@@ -42,26 +41,27 @@ class ModelsPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '模型库',
-                          style:
-                              Theme.of(context).textTheme.displaySmall?.copyWith(
-                                    fontSize: MediaQuery.sizeOf(context).width >
-                                            700
-                                        ? 32
-                                        : 27,
+                        Row(
+                          children: [
+                            Text(
+                              '模型库',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .displaySmall
+                                  ?.copyWith(
+                                    fontSize:
+                                        MediaQuery.sizeOf(context).width > 700
+                                            ? 32
+                                            : 27,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.8,
                                   ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '价格单位：每百万 token。内置价格可改，改完立刻参与计算。',
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        scheme.onSurface.withValues(alpha: 0.55),
-                                  ),
+                            ),
+                            const InfoHint(
+                              message:
+                                  '价格为每百万 token，可随时编辑；混合单价按当前调用画像实时计算。',
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -97,30 +97,6 @@ class ModelsPage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              GlassCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 13,
-                ),
-                radius: 16,
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline_rounded,
-                        size: 15, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'DeepSeek V4.1 Flash 是倍率基准（1.00×）。峰值价格按模型自身的倍数计算，默认 2×。',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                              color: scheme.onSurface.withValues(alpha: 0.58),
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
               if (state.models.isEmpty)
                 const EmptyHint(
                   message: '模型库是空的。添加一个模型，或者到设置里恢复默认。',
@@ -645,14 +621,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         hintText: '例如：1017 版本 / 官方价 / 估算',
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '没有哪一边的价格就填 0，计算时使用当前选择的币种。',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: scheme.onSurface.withValues(alpha: 0.42),
-                      ),
-                    ),
+
                   ],
                 ),
               ),

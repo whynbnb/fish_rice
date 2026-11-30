@@ -57,13 +57,6 @@ class ComparePage extends StatelessWidget {
                       letterSpacing: -0.8,
                     ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                '同一笔预算、同一套调用画像，谁的米饭更耐吃。',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.55),
-                    ),
-              ),
               const SizedBox(height: 20),
               _ParamSummary(state: state),
               const SizedBox(height: 16),
@@ -74,7 +67,6 @@ class ComparePage extends StatelessWidget {
                   children: [
                     SectionHeader(
                       title: '单模型全预算',
-                      subtitle: '把 ${formatMoney(config.budget, config.currency)} 全部花在一个模型上',
                       trailing: Pill(
                         text: config.periodDays <= 0
                             ? '一次性'
@@ -337,7 +329,7 @@ class _PriceTable extends StatelessWidget {
         children: [
           SectionHeader(
             title: '有效单价',
-            subtitle: '已代入缓存命中率与峰时占比，单位：${config.currency.code} / 百万 token',
+            hint: '已代入缓存命中率与峰时占比，单位为 ${config.currency.code} / 百万 token。',
           ),
           const SizedBox(height: 14),
           _PriceHeaderRow(currency: config.currency),
@@ -512,7 +504,7 @@ class _ReverseCardState extends State<_ReverseCard> {
         children: [
           SectionHeader(
             title: '反算预算',
-            subtitle: '先定目标 token，再看这碗饭要花多少钱',
+            hint: '先定目标 token，再按当前调用画像算出需要多少预算。',
             trailing: Pill(
               text: '按当前调用画像',
               color: scheme.tertiary,

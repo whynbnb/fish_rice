@@ -45,24 +45,21 @@ class SettingsPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '设置',
-                style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontSize:
-                          MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.8,
-                    ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '外观、默认币种和本地数据。所有数据只存在这台设备上。',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.55),
-                    ),
+              Row(
+                children: [
+                  Text(
+                    '设置',
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          fontSize:
+                              MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.8,
+                        ),
+                  ),
+                  const InfoHint(
+                    message: '价格、预算、混搭和主题都只保存在本机，不会上传。',
+                  ),
+                ],
               ),
               const SizedBox(height: 20),
               if (wide)
@@ -99,10 +96,7 @@ class _AppearanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
-            title: '外观',
-            subtitle: '深色是夜航，浅色是白天的海面',
-          ),
+          const SectionHeader(title: '外观'),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -143,7 +137,6 @@ class _PreferenceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return GlassCard(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -151,7 +144,7 @@ class _PreferenceCard extends StatelessWidget {
         children: [
           const SectionHeader(
             title: '默认币种',
-            subtitle: '价格库会按币种切换，数值互不换算',
+            hint: '价格库会按币种切换，两套数值互不换算。',
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -173,14 +166,7 @@ class _PreferenceCard extends StatelessWidget {
                   state.setCurrency(selection.first),
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            'DeepSeek 内部报价以人民币为主，美元价按官方/汇率另行维护。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  color: scheme.onSurface.withValues(alpha: 0.42),
-                ),
-          ),
+
         ],
       ),
     );
@@ -202,7 +188,7 @@ class _DataCard extends StatelessWidget {
         children: [
           const SectionHeader(
             title: '数据',
-            subtitle: '模型价格和预算方案保存在本地',
+            hint: '模型价格和预算方案保存在本地，卸载应用会一并清除。',
           ),
           const SizedBox(height: 14),
           _ActionRow(
@@ -393,12 +379,12 @@ class _AboutCard extends StatelessWidget {
             spacing: 7,
             runSpacing: 7,
             children: const [
-              Pill(text: 'macOS · tier 1', icon: Icons.laptop_mac_rounded),
-              Pill(text: 'Windows · tier 1', icon: Icons.desktop_windows_rounded),
-              Pill(text: 'Android · tier 1', icon: Icons.android_rounded),
-              Pill(text: 'Web · tier 2', outlined: true),
-              Pill(text: 'Linux · tier 2', outlined: true),
-              Pill(text: 'iOS · tier 2', outlined: true),
+              Pill(text: 'macOS', icon: Icons.laptop_mac_rounded),
+              Pill(text: 'Windows', icon: Icons.desktop_windows_rounded),
+              Pill(text: 'Android', icon: Icons.android_rounded),
+              Pill(text: 'Web', outlined: true),
+              Pill(text: 'Linux', outlined: true),
+              Pill(text: 'iOS', outlined: true),
             ],
           ),
         ],
@@ -420,7 +406,7 @@ class _FormulaCard extends StatelessWidget {
         children: [
           const SectionHeader(
             title: '怎么算的',
-            subtitle: '所有结果都是确定性公式，没有黑盒',
+            hint: '所有结果都由下面的公式直接计算，没有隐藏系数。',
           ),
           const SizedBox(height: 14),
           _FormulaLine(
