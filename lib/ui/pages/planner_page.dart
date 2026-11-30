@@ -640,8 +640,139 @@ class _MixRow extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text(
+                '价格系数',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurface.withValues(alpha: 0.6),
+                ),
+              ),
+              const InfoHint(
+                message: '这里修改的是当前模型自身的折扣与倍数，会同步到模型库；不会影响其他模型。',
+              ),
+              const Spacer(),
+              if (model.discount != 1)
+                Pill(
+                  text: '折扣 ${formatMultiplier(model.discount)}',
+                  color: AppColors.aqua,
+                ),
+              if (model.priceMultiplier != 1) ...[
+                const SizedBox(width: 6),
+                Pill(
+                  text: '倍数 ${formatMultiplier(model.priceMultiplier)}',
+                  color: scheme.secondary,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: _FactorField(
+                  label: '折扣',
+                  value: model.discount,
+                  max: 1,
+                  onChanged: (value) =>
+                      state.saveModel(model.copyWith(discount: value)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _FactorField(
+                  label: '倍数',
+                  value: model.priceMultiplier,
+                  max: 100,
+                  onChanged: (value) =>
+                      state.saveModel(model.copyWith(priceMultiplier: value)),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _FactorField extends StatefulWidget {
+  final String label;
+  final double value;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  const _FactorField({
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  State<_FactorField> createState() => _FactorFieldState();
+}
+
+class _FactorFieldState extends State<_FactorField> {
+  late final TextEditingController _controller;
+  late final FocusNode _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _text(widget.value));
+    _focus = FocusNode();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _sync();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _FactorField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focus.hasFocus) _sync();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _text(double value) {
+    final text = value.toStringAsFixed(2);
+    return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
+  }
+
+  void _sync() {
+    final text = _text(widget.value);
+    if (_controller.text != text) {
+      _controller.text = text;
+      _controller.selection =
+          TextSelection.collapsed(offset: _controller.text.length);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      focusNode: _focus,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        suffixText: '×',
+        isDense: true,
+      ),
+      onChanged: (text) {
+        final value = parseCompactNumber(text);
+        if (value != null && value >= 0) {
+          widget.onChanged(value.clamp(0.01, widget.max));
+        }
+      },
     );
   }
 }

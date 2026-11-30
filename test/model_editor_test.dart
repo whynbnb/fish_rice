@@ -1,6 +1,8 @@
 import 'package:fish_rice/services/app_store.dart';
 import 'package:fish_rice/state/app_state.dart';
+import 'package:fish_rice/models/planner_config.dart';
 import 'package:fish_rice/ui/pages/models_page.dart';
+import 'package:fish_rice/ui/pages/planner_page.dart';
 import 'package:fish_rice/ui/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,5 +45,32 @@ void main() {
     expect(find.text('0.006'), findsOneWidget);
     expect(find.text('0.3'), findsOneWidget);
     expect(find.text('1.2'), findsOneWidget);
+  });
+  testWidgets('规划器混搭行修改折扣与倍数会写回模型', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+    state.addMixModel(kBaseModelId);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.dark),
+        home: Scaffold(body: PlannerPage(state: state)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final discountField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == '折扣',
+    );
+    expect(find.text('价格系数'), findsOneWidget);
+    expect(discountField, findsOneWidget);
+    await tester.enterText(discountField, '0.8');
+    await tester.pumpAndSettle();
+
+    final model = state.modelById(kBaseModelId)!;
+    expect(model.discount, closeTo(0.8, 1e-9));
+    expect(state.modelById(kBaseModelId)!.discount, closeTo(0.8, 1e-9));
   });
 }
