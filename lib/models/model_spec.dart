@@ -70,6 +70,15 @@ class ModelSpec {
 
   /// 峰时价格倍数，例如 2 表示峰时是平时两倍。
   final double peakMultiplier;
+
+  /// 谷时价格倍数，例如 0.5 表示谷时半价。
+  final double offPeakMultiplier;
+
+  /// 折扣系数：1 为原价，0.8 为八折。
+  final double discount;
+
+  /// 加价倍数：1 为原价，1.2 表示在折扣后再乘 1.2。
+  final double priceMultiplier;
   final String note;
   final int colorIndex;
   final bool builtIn;
@@ -83,6 +92,9 @@ class ModelSpec {
     required this.cny,
     required this.usd,
     this.peakMultiplier = 2,
+    this.offPeakMultiplier = 1,
+    this.discount = 1,
+    this.priceMultiplier = 1,
     this.note = '',
     this.colorIndex = 0,
     this.builtIn = false,
@@ -106,6 +118,9 @@ class ModelSpec {
     TokenPricing? cny,
     TokenPricing? usd,
     double? peakMultiplier,
+    double? offPeakMultiplier,
+    double? discount,
+    double? priceMultiplier,
     String? note,
     int? colorIndex,
     bool? builtIn,
@@ -119,6 +134,10 @@ class ModelSpec {
         cny: cny ?? this.cny,
         usd: usd ?? this.usd,
         peakMultiplier: peakMultiplier ?? this.peakMultiplier,
+        offPeakMultiplier:
+            offPeakMultiplier ?? this.offPeakMultiplier,
+        discount: discount ?? this.discount,
+        priceMultiplier: priceMultiplier ?? this.priceMultiplier,
         note: note ?? this.note,
         colorIndex: colorIndex ?? this.colorIndex,
         builtIn: builtIn ?? this.builtIn,
@@ -133,6 +152,9 @@ class ModelSpec {
         'cny': cny.toJson(),
         'usd': usd.toJson(),
         'peakMultiplier': peakMultiplier,
+        'offPeakMultiplier': offPeakMultiplier,
+        'discount': discount,
+        'priceMultiplier': priceMultiplier,
         'note': note,
         'colorIndex': colorIndex,
         'builtIn': builtIn,
@@ -149,6 +171,9 @@ class ModelSpec {
         usd: TokenPricing.fromJson(
             (json['usd'] as Map?)?.cast<String, dynamic>() ?? const {}),
         peakMultiplier: _asDouble(json['peakMultiplier'], fallback: 2),
+        offPeakMultiplier: _asDouble(json['offPeakMultiplier'], fallback: 1),
+        discount: _asDouble(json['discount'], fallback: 1),
+        priceMultiplier: _asDouble(json['priceMultiplier'], fallback: 1),
         note: (json['note'] ?? '').toString(),
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
         builtIn: json['builtIn'] == true,

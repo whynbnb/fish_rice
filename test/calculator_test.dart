@@ -15,6 +15,7 @@ void main() {
     double input = 20000,
     double output = 2000,
     double peak = 0,
+    double offPeak = 0,
     int days = 30,
     MixMode mode = MixMode.budgetShare,
     List<MixEntry>? mix,
@@ -27,6 +28,7 @@ void main() {
       inputPerRequest: input,
       outputPerRequest: output,
       peakShare: peak,
+      offPeakShare: offPeak,
       periodDays: days,
       mixMode: mode,
       mix: mix ?? const [MixEntry(modelId: kBaseModelId, weight: 1)],
@@ -107,6 +109,59 @@ void main() {
     );
     expect(plan.totalSpend, closeTo(100, 0.001));
     expect(plan.usages[1].totalTokens, closeTo(plan.totalTokens * 0.3, 1));
+  });
+
+  test('折扣与倍数叠加到模型价格', () {
+    const model = ModelSpec(
+      id: 'discount-test',
+      name: 'Discount Test',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing(cacheInput: 0.1, input: 1, output: 4),
+      peakMultiplier: 1,
+    );
+    const mix = [MixEntry(modelId: 'discount-test', weight: 1)];
+    final base = computePlan(
+      config: baseConfig(mix: mix),
+      models: const [model],
+    );
+    final adjusted = computePlan(
+      config: baseConfig(mix: mix),
+      models: [
+        model.copyWith(discount: 0.8, priceMultiplier: 1.5),
+      ],
+    );
+    expect(
+      adjusted.blendedUnitCost,
+      closeTo(base.blendedUnitCost * 1.2, 0.0001),
+    );
+    expect(adjusted.totalTokens, closeTo(base.totalTokens / 1.2, 1));
+  });
+
+  test('峰谷占比按时段加权', () {
+    const model = ModelSpec(
+      id: 'peak-test',
+      name: 'Peak Test',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing(cacheInput: 0.1, input: 1, output: 4),
+      peakMultiplier: 2,
+      offPeakMultiplier: 0.5,
+    );
+    const mix = [MixEntry(modelId: 'peak-test', weight: 1)];
+    final flat = computePlan(
+      config: baseConfig(mix: mix),
+      models: const [model],
+    );
+    final mixed = computePlan(
+      config: baseConfig(mix: mix, peak: 0.4, offPeak: 0.4),
+      models: const [model],
+    );
+    // 0.4 * 2 + 0.4 * 0.5 + 0.2 * 1 = 1.2
+    expect(
+      mixed.blendedUnitCost,
+      closeTo(flat.blendedUnitCost * 1.2, 0.0001),
+    );
   });
 
   test('缓存写入价格参与计算', () {

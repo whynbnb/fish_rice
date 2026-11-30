@@ -49,6 +49,7 @@ class PlannerConfig {
   final double inputPerRequest;
   final double outputPerRequest;
   final double peakShare;
+  final double offPeakShare;
   final int periodDays;
   final MixMode mixMode;
   final List<MixEntry> mix;
@@ -62,6 +63,7 @@ class PlannerConfig {
     this.inputPerRequest = kDefaultInputPerRequest,
     this.outputPerRequest = kDefaultOutputPerRequest,
     this.peakShare = 0,
+    this.offPeakShare = 0,
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
     this.mix = const [],
@@ -76,6 +78,7 @@ class PlannerConfig {
     double? inputPerRequest,
     double? outputPerRequest,
     double? peakShare,
+    double? offPeakShare,
     int? periodDays,
     MixMode? mixMode,
     List<MixEntry>? mix,
@@ -89,6 +92,7 @@ class PlannerConfig {
         inputPerRequest: inputPerRequest ?? this.inputPerRequest,
         outputPerRequest: outputPerRequest ?? this.outputPerRequest,
         peakShare: peakShare ?? this.peakShare,
+        offPeakShare: offPeakShare ?? this.offPeakShare,
         periodDays: periodDays ?? this.periodDays,
         mixMode: mixMode ?? this.mixMode,
         mix: mix ?? this.mix,
@@ -103,6 +107,7 @@ class PlannerConfig {
         'inputPerRequest': inputPerRequest,
         'outputPerRequest': outputPerRequest,
         'peakShare': peakShare,
+        'offPeakShare': offPeakShare,
         'periodDays': periodDays,
         'mixMode': mixMode.name,
         'mix': [for (final entry in mix) entry.toJson()],
@@ -129,6 +134,7 @@ class PlannerConfig {
       outputPerRequest:
           _asDouble(json['outputPerRequest'], kDefaultOutputPerRequest),
       peakShare: _asDouble(json['peakShare'], 0).clamp(0, 1),
+      offPeakShare: _asDouble(json['offPeakShare'], 0).clamp(0, 1),
       periodDays: (json['periodDays'] as num?)?.toInt() ?? 30,
       mixMode: MixMode.values.firstWhere(
         (m) => m.name == json['mixMode'],

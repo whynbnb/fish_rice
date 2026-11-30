@@ -107,6 +107,7 @@ class AppState extends ChangeNotifier {
       inputPerRequest: profile.inputPerRequest,
       outputPerRequest: profile.outputPerRequest,
       peakShare: profile.peakShare,
+      offPeakShare: 0,
     );
     _changed();
   }
@@ -150,9 +151,19 @@ class AppState extends ChangeNotifier {
   }
 
   void setPeakShare(double value) {
+    final maxPeak = (1 - config.offPeakShare).clamp(0.0, 1.0);
     config = config.copyWith(
       profileId: kCustomProfileId,
-      peakShare: value.clamp(0.0, 1.0),
+      peakShare: value.clamp(0.0, maxPeak),
+    );
+    _changed();
+  }
+
+  void setOffPeakShare(double value) {
+    final maxOffPeak = (1 - config.peakShare).clamp(0.0, 1.0);
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      offPeakShare: value.clamp(0.0, maxOffPeak),
     );
     _changed();
   }

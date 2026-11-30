@@ -478,18 +478,43 @@ class _ModelCard extends StatelessWidget {
           const SizedBox(height: 13),
           Row(
             children: [
-              Pill(
-                text: '${formatMultiplier(multiplier)} DS',
-                color: color,
-                icon: Icons.stacked_line_chart_rounded,
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    Pill(
+                      text: '${formatMultiplier(multiplier)} DS',
+                      color: color,
+                      icon: Icons.stacked_line_chart_rounded,
+                    ),
+                    Pill(
+                      text: '峰时 ${formatMultiplier(model.peakMultiplier)}',
+                      color: scheme.onSurface,
+                      outlined: true,
+                    ),
+                    if (model.offPeakMultiplier != 1)
+                      Pill(
+                        text:
+                            '谷时 ${formatMultiplier(model.offPeakMultiplier)}',
+                        color: scheme.primary,
+                        outlined: true,
+                      ),
+                    if (model.discount != 1)
+                      Pill(
+                        text: '折扣 ${formatMultiplier(model.discount)}',
+                        color: AppColors.aqua,
+                      ),
+                    if (model.priceMultiplier != 1)
+                      Pill(
+                        text:
+                            '倍数 ${formatMultiplier(model.priceMultiplier)}',
+                        color: scheme.secondary,
+                      ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 6),
-              Pill(
-                text: '峰时 ${formatMultiplier(model.peakMultiplier)}',
-                color: scheme.onSurface,
-                outlined: true,
-              ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 '混合 ${formatUnitPrice(unit, currency)}/1M',
                 style: TextStyle(
@@ -623,6 +648,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _usdInput;
   late final TextEditingController _usdOutput;
   late final TextEditingController _peak;
+  late final TextEditingController _offPeak;
+  late final TextEditingController _discount;
+  late final TextEditingController _multiplier;
   late final TextEditingController _factor;
   late String _channelId;
 
@@ -648,6 +676,15 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         : kDefaultChannelId;
     _peak = TextEditingController(
       text: _fmt(model?.peakMultiplier ?? 2),
+    );
+    _offPeak = TextEditingController(
+      text: _fmt(model?.offPeakMultiplier ?? 1),
+    );
+    _discount = TextEditingController(
+      text: _fmt(model?.discount ?? 1),
+    );
+    _multiplier = TextEditingController(
+      text: _fmt(model?.priceMultiplier ?? 1),
     );
     _factor = TextEditingController(text: '2');
   }
@@ -677,6 +714,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _usdInput,
       _usdOutput,
       _peak,
+      _offPeak,
+      _discount,
+      _multiplier,
       _factor,
     ]) {
       controller.dispose();
@@ -759,19 +799,21 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: 96,
-                          child: TextField(
-                            controller: _peak,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: '峰时倍数',
-                              suffixText: '×',
-                            ),
-                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: _priceField(_discount, '折扣')),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(_multiplier, '倍数'),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(child: _priceField(_peak, '峰时倍数')),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(_offPeak, '谷时倍数'),
                         ),
                       ],
                     ),
@@ -986,6 +1028,12 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         output: _parse(_usdOutput),
       ),
       peakMultiplier: peak < 1 ? 1 : peak,
+      offPeakMultiplier:
+          ((parseCompactNumber(_offPeak.text) ?? 1).clamp(0.0, 10.0)),
+      discount:
+          ((parseCompactNumber(_discount.text) ?? 1).clamp(0.0, 1.0)),
+      priceMultiplier:
+          ((parseCompactNumber(_multiplier.text) ?? 1).clamp(0.0, 100.0)),
       note: _note.text.trim(),
       colorIndex:
           widget.model?.colorIndex ?? widget.state.nextColorIndex(),

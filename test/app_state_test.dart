@@ -63,6 +63,24 @@ void main() {
     expect(state.config.cacheHitRate, 0.9);
   });
 
+  test('峰时与谷时占比合计不超过 100%', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+
+    state.setPeakShare(0.7);
+    state.setOffPeakShare(0.5);
+    expect(state.config.peakShare, closeTo(0.7, 1e-9));
+    expect(state.config.offPeakShare, closeTo(0.3, 1e-9));
+
+    state.setPeakShare(0.2);
+    state.setOffPeakShare(0.4);
+    expect(state.config.offPeakShare, closeTo(0.4, 1e-9));
+
+    state.setPeakShare(0.8);
+    expect(state.config.peakShare, closeTo(0.6, 1e-9));
+    expect(state.config.offPeakShare, closeTo(0.4, 1e-9));
+  });
+
   test('保存多个方案、自动命名并载入', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();

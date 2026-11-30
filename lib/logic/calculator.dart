@@ -80,13 +80,23 @@ class PlanResult {
   double get tokensPerRequest => totalRequests <= 0 ? 0 : totalTokens / totalRequests;
 }
 
+/// 价格系数：峰谷时段加权后，再应用模型折扣与倍数。
+double priceScale(ModelSpec model, PlannerConfig config) {
+  final peak = config.peakShare.clamp(0.0, 1.0);
+  final offPeak = config.offPeakShare.clamp(0.0, 1.0 - peak);
+  final mid = (1 - peak - offPeak).clamp(0.0, 1.0);
+  final timeFactor =
+      peak * model.peakMultiplier + offPeak * model.offPeakMultiplier + mid;
+  return timeFactor * model.discount * model.priceMultiplier;
+}
+
 /// 有效输入单价（把缓存命中率折算进去），单位：币种 / 百万 token。
 double effectiveInputUnit(ModelSpec model, PlannerConfig config) {
   final pricing = model.pricingFor(config.currency);
-  final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
-  final cachePrice = pricing.cacheInput * peakFactor;
-  final cacheWritePrice = pricing.cacheWrite * peakFactor;
-  final inputPrice = pricing.input * peakFactor;
+  final scale = priceScale(model, config);
+  final cachePrice = pricing.cacheInput * scale;
+  final cacheWritePrice = pricing.cacheWrite * scale;
+  final inputPrice = pricing.input * scale;
   final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
   final missUnit = (1 - writeShare) * inputPrice + writeShare * cacheWritePrice;
   return config.cacheHitRate * cachePrice +
@@ -99,8 +109,7 @@ double effectiveUnitCost(ModelSpec model, PlannerConfig config) {
   final output = math.max(0.0, config.outputPerRequest);
   final total = input + output;
   final pricing = model.pricingFor(config.currency);
-  final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
-  final outputPrice = pricing.output * peakFactor;
+  final outputPrice = pricing.output * priceScale(model, config);
   return (input * effectiveInputUnit(model, config) + output * outputPrice) /
       total;
 }
@@ -158,11 +167,11 @@ PlanResult computePlan({
     final cachedTokens = inputTokens * cacheRate;
     final outputTokens = tokens * (outputPerRequest / perRequest);
     final pricing = model.pricingFor(config.currency);
-    final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
-    final cachePrice = pricing.cacheInput * peakFactor;
-    final cacheWritePrice = pricing.cacheWrite * peakFactor;
-    final inputPrice = pricing.input * peakFactor;
-    final outputPrice = pricing.output * peakFactor;
+    final scale = priceScale(model, config);
+    final cachePrice = pricing.cacheInput * scale;
+    final cacheWritePrice = pricing.cacheWrite * scale;
+    final inputPrice = pricing.input * scale;
+    final outputPrice = pricing.output * scale;
     final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
 
     final cacheCost = cachedTokens * cachePrice / 1e6;
@@ -205,10 +214,9 @@ PlanResult computePlan({
   final cacheSavings = <double>[
     for (final usage in usages)
       usage.cachedInputTokens *
-          (usage.model.pricingFor(config.currency).input *
-                  (1 + (usage.model.peakMultiplier - 1) * config.peakShare) -
-              usage.model.pricingFor(config.currency).cacheInput *
-                  (1 + (usage.model.peakMultiplier - 1) * config.peakShare)) /
+          (usage.model.pricingFor(config.currency).input -
+              usage.model.pricingFor(config.currency).cacheInput) *
+          priceScale(usage.model, config) /
           1e6,
   ].fold<double>(0, (a, b) => a + b);
 
