@@ -39,9 +39,18 @@ class PlanResultCard extends StatelessWidget {
     }
 
     final cacheCost = plan.usages.fold<double>(0, (s, u) => s + u.cacheCost);
+    final writeCost =
+        plan.usages.fold<double>(0, (s, u) => s + u.cacheWriteCost);
     final missCost = plan.usages.fold<double>(0, (s, u) => s + u.missCost);
     final outputCost = plan.usages.fold<double>(0, (s, u) => s + u.outputCost);
-    final totalCost = cacheCost + missCost + outputCost;
+    final totalCost = cacheCost + writeCost + missCost + outputCost;
+    final costParts = [
+      _CostPart('缓存输入', cacheCost, const Color(0xFF4FD1C5)),
+      if (writeCost > 0)
+        _CostPart('缓存写入', writeCost, const Color(0xFFB08CFF)),
+      _CostPart('未命中输入', missCost, const Color(0xFF8AA4FF)),
+      _CostPart('输出', outputCost, AppColors.orange),
+    ];
     final periodLabel = config.periodDays <= 0
         ? '一次性'
         : config.periodDays == 7
@@ -216,11 +225,7 @@ class PlanResultCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _CostBar(
-            parts: [
-              _CostPart('缓存输入', cacheCost, const Color(0xFF4FD1C5)),
-              _CostPart('未命中输入', missCost, const Color(0xFF8AA4FF)),
-              _CostPart('输出', outputCost, AppColors.orange),
-            ],
+            parts: costParts,
             total: totalCost,
           ),
           const SizedBox(height: 12),
@@ -228,11 +233,7 @@ class PlanResultCard extends StatelessWidget {
             spacing: 16,
             runSpacing: 8,
             children: [
-              for (final part in [
-                _CostPart('缓存输入', cacheCost, const Color(0xFF4FD1C5)),
-                _CostPart('未命中输入', missCost, const Color(0xFF8AA4FF)),
-                _CostPart('输出', outputCost, AppColors.orange),
-              ])
+              for (final part in costParts)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

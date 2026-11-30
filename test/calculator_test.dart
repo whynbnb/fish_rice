@@ -11,6 +11,7 @@ void main() {
     double budget = 100,
     Currency currency = Currency.usd,
     double cache = 0.6,
+    double write = 0,
     double input = 20000,
     double output = 2000,
     double peak = 0,
@@ -22,6 +23,7 @@ void main() {
       budget: budget,
       currency: currency,
       cacheHitRate: cache,
+      cacheWriteShare: write,
       inputPerRequest: input,
       outputPerRequest: output,
       peakShare: peak,
@@ -105,6 +107,41 @@ void main() {
     );
     expect(plan.totalSpend, closeTo(100, 0.001));
     expect(plan.usages[1].totalTokens, closeTo(plan.totalTokens * 0.3, 1));
+  });
+
+  test('缓存写入价格参与计算', () {
+    const model = ModelSpec(
+      id: 'write-test',
+      name: 'Write Test',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing(
+        cacheInput: 0.1,
+        cacheWrite: 2,
+        input: 1,
+        output: 4,
+      ),
+    );
+    PlannerConfig config(double share) => baseConfig(
+          cache: 0,
+          write: share,
+          mix: const [MixEntry(modelId: 'write-test', weight: 1)],
+        );
+    final none = computePlan(
+      config: config(0),
+      models: const [model],
+    );
+    final half = computePlan(
+      config: config(0.5),
+      models: const [model],
+    );
+    // 输入有效单价 = 0.5 * 1 + 0.5 * 2 = 1.5
+    expect(
+      half.blendedUnitCost,
+      closeTo((20000 * 1.5 + 2000 * 4) / 22000, 0.0001),
+    );
+    expect(half.totalTokens, lessThan(none.totalTokens));
+    expect(half.usages.single.cacheWriteCost, greaterThan(0));
   });
 
   test('人民币价格独立生效', () {

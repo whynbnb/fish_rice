@@ -1,3 +1,4 @@
+import 'package:fish_rice/models/channel.dart';
 import 'package:fish_rice/models/planner_config.dart';
 import 'package:fish_rice/services/app_store.dart';
 import 'package:fish_rice/state/app_state.dart';
@@ -10,6 +11,8 @@ void main() {
     final state = AppState(await AppStore.open())..load();
 
     expect(state.models.length, 32);
+    expect(state.channels.length, 1);
+    expect(state.channels.first.id, kDefaultChannelId);
     expect(state.models.first.id, kBaseModelId);
     expect(state.config.budget, 0);
     expect(state.config.cacheHitRate, 0);
@@ -41,5 +44,22 @@ void main() {
     state.toggleModelVisibility(kBaseModelId);
     expect(state.hiddenCount, 0);
     expect(state.visibleModels.any((m) => m.id == kBaseModelId), isTrue);
+  });
+
+  test('自定义渠道，删除后模型回到默认渠道', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+
+    state.addChannel('DeepSeek');
+    final custom = state.channels.last;
+    expect(custom.name, 'DeepSeek');
+
+    final base = state.modelById(kBaseModelId)!;
+    state.saveModel(base.copyWith(channelId: custom.id));
+    expect(state.modelById(kBaseModelId)!.channelId, custom.id);
+
+    state.removeChannel(custom.id);
+    expect(state.channels.length, 1);
+    expect(state.modelById(kBaseModelId)!.channelId, kDefaultChannelId);
   });
 }

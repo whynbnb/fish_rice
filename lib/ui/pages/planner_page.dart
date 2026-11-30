@@ -274,6 +274,16 @@ class _ParamsCard extends StatelessWidget {
             onChanged: state.setCacheHitRate,
             info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
           ),
+          LabeledSlider(
+            label: '缓存写入占比',
+            valueText: formatPercent(config.cacheWriteShare, decimals: 0),
+            value: config.cacheWriteShare,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            onChanged: state.setCacheWriteShare,
+            info: '未命中的输入里有多大比例写入缓存，按 cache write 价格计费；不确定时保持 0。',
+          ),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -450,7 +460,9 @@ class _MixCard extends StatelessWidget {
                   model.name,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: Text(model.vendor),
+                subtitle: Text(
+                  '${model.vendor} · ${state.channelName(model.channelId)}',
+                ),
                 trailing: const Icon(Icons.add_circle_outline_rounded),
                 onTap: () {
                   state.addMixModel(model.id);

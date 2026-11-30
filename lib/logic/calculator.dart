@@ -17,6 +17,7 @@ class ModelUsage {
   final double unitCostPerMillion;
   final double multiplier;
   final double cacheCost;
+  final double cacheWriteCost;
   final double missCost;
   final double outputCost;
 
@@ -33,6 +34,7 @@ class ModelUsage {
     required this.unitCostPerMillion,
     required this.multiplier,
     required this.cacheCost,
+    required this.cacheWriteCost,
     required this.missCost,
     required this.outputCost,
   });
@@ -83,9 +85,12 @@ double effectiveInputUnit(ModelSpec model, PlannerConfig config) {
   final pricing = model.pricingFor(config.currency);
   final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
   final cachePrice = pricing.cacheInput * peakFactor;
+  final cacheWritePrice = pricing.cacheWrite * peakFactor;
   final inputPrice = pricing.input * peakFactor;
+  final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
+  final missUnit = (1 - writeShare) * inputPrice + writeShare * cacheWritePrice;
   return config.cacheHitRate * cachePrice +
-      (1 - config.cacheHitRate) * inputPrice;
+      (1 - config.cacheHitRate) * missUnit;
 }
 
 /// 混合单价：按典型输入/输出比例折算，单位：币种 / 百万 token。
@@ -155,18 +160,22 @@ PlanResult computePlan({
     final pricing = model.pricingFor(config.currency);
     final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
     final cachePrice = pricing.cacheInput * peakFactor;
+    final cacheWritePrice = pricing.cacheWrite * peakFactor;
     final inputPrice = pricing.input * peakFactor;
     final outputPrice = pricing.output * peakFactor;
+    final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
 
     final cacheCost = cachedTokens * cachePrice / 1e6;
+    final writeTokens = (inputTokens - cachedTokens) * writeShare;
+    final cacheWriteCost = writeTokens * cacheWritePrice / 1e6;
     final missCost =
-        (inputTokens - cachedTokens) * inputPrice / 1e6;
+        (inputTokens - cachedTokens - writeTokens) * inputPrice / 1e6;
     final outputCost = outputTokens * outputPrice / 1e6;
 
     usages.add(ModelUsage(
       model: model,
       share: share,
-      spend: cacheCost + missCost + outputCost,
+      spend: cacheCost + cacheWriteCost + missCost + outputCost,
       requests: requests,
       inputTokens: inputTokens,
       cachedInputTokens: cachedTokens,
@@ -176,6 +185,7 @@ PlanResult computePlan({
       unitCostPerMillion: unitCost,
       multiplier: baseUnit > 0 ? unitCost / baseUnit : 1,
       cacheCost: cacheCost,
+      cacheWriteCost: cacheWriteCost,
       missCost: missCost,
       outputCost: outputCost,
     ));

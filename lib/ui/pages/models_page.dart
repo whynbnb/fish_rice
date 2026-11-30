@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../logic/calculator.dart';
+import '../../models/channel.dart';
 import '../../models/model_spec.dart';
 import '../../models/planner_config.dart';
 import '../../state/app_state.dart';
@@ -20,21 +21,26 @@ class ModelsPage extends StatefulWidget {
 
 class _ModelsPageState extends State<ModelsPage> {
   String _query = '';
+  String? _channelFilter;
 
   AppState get state => widget.state;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final base = state.modelById(kBaseModelId) ??
         (state.models.isNotEmpty ? state.models.first : null);
     final baseUnit =
         base == null ? 0.0 : effectiveUnitCost(base, state.config);
+    final channelFilter =
+        state.channelById(_channelFilter ?? '') == null ? null : _channelFilter;
     final models = [
       for (final model in state.models)
-        if (_query.isEmpty ||
-            model.name.toLowerCase().contains(_query) ||
-            model.vendor.toLowerCase().contains(_query) ||
-            model.id.toLowerCase().contains(_query))
+        if ((channelFilter == null || model.channelId == channelFilter) &&
+            (_query.isEmpty ||
+                model.name.toLowerCase().contains(_query) ||
+                model.vendor.toLowerCase().contains(_query) ||
+                model.id.toLowerCase().contains(_query)))
           model,
     ];
 
@@ -141,6 +147,41 @@ class _ModelsPageState extends State<ModelsPage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ChoiceChip(
+                    label: const Text('全部'),
+                    selected: channelFilter == null,
+                    selectedColor: scheme.primary.withValues(alpha: 0.16),
+                    checkmarkColor: scheme.primary,
+                    onSelected: (_) => setState(() => _channelFilter = null),
+                  ),
+                  for (final channel in state.channels)
+                    ChoiceChip(
+                      label: Text(
+                        '${channel.name} · ${state.models.where((m) => m.channelId == channel.id).length}',
+                      ),
+                      selected: channelFilter == channel.id,
+                      selectedColor: scheme.primary.withValues(alpha: 0.16),
+                      checkmarkColor: scheme.primary,
+                      onSelected: (_) =>
+                          setState(() => _channelFilter = channel.id),
+                    ),
+                  ActionChip(
+                    avatar: Icon(
+                      Icons.tune_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
+                    label: const Text('管理渠道'),
+                    onPressed: () => _showChannelsDialog(context),
+                  ),
+                ],
+              ),
               const SizedBox(height: 14),
               if (state.models.isEmpty)
                 const EmptyHint(
@@ -182,6 +223,101 @@ class _ModelsPageState extends State<ModelsPage> {
         ),
       ),
     );
+  }
+
+  void _showChannelsDialog(BuildContext context) {
+    final controller = TextEditingController();
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('渠道'),
+            content: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (state.channels.length > 8)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Column(children: _channelTiles(setDialogState)),
+                      ),
+                    )
+                  else
+                    ..._channelTiles(setDialogState),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: controller,
+                          decoration: const InputDecoration(
+                            hintText: '新渠道名称',
+                            isDense: true,
+                          ),
+                          onSubmitted: (_) {
+                            state.addChannel(controller.text);
+                            controller.clear();
+                            setDialogState(() {});
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          state.addChannel(controller.text);
+                          controller.clear();
+                          setDialogState(() {});
+                        },
+                        child: const Text('添加'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('完成'),
+              ),
+            ],
+          );
+        },
+      ),
+    ).then((_) => controller.dispose());
+  }
+
+  List<Widget> _channelTiles(StateSetter setDialogState) {
+    return [
+      for (final channel in state.channels)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            Icons.hub_outlined,
+            size: 18,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          title: Text(channel.name),
+          subtitle: Text(
+            '${state.models.where((model) => model.channelId == channel.id).length} 个模型'
+            '${channel.builtIn ? ' · 内置' : ''}',
+            style: const TextStyle(fontSize: 10.5),
+          ),
+          trailing: channel.builtIn
+              ? null
+              : IconButton(
+                  tooltip: '删除渠道',
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  onPressed: () {
+                    state.removeChannel(channel.id);
+                    setDialogState(() {});
+                  },
+                ),
+        ),
+    ];
   }
 
   void _openEditor(BuildContext context, [ModelSpec? model]) {
@@ -246,14 +382,18 @@ class _ModelCard extends StatelessWidget {
                         letterSpacing: -0.2,
                       ),
                     ),
-                    if (model.vendor.isNotEmpty)
-                      Text(
-                        model.vendor,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: scheme.onSurface.withValues(alpha: 0.45),
-                        ),
+                    Text(
+                      [
+                        if (model.vendor.isNotEmpty) model.vendor,
+                        state.channelName(model.channelId),
+                      ].join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurface.withValues(alpha: 0.45),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -310,6 +450,13 @@ class _ModelCard extends StatelessWidget {
                   label: '缓存输入',
                   value: formatUnitPrice(pricing.cacheInput, currency),
                   highlight: const Color(0xFF2FCBAA),
+                ),
+              ),
+              Expanded(
+                child: _PriceCell(
+                  label: '缓存写入',
+                  value: formatUnitPrice(pricing.cacheWrite, currency),
+                  highlight: const Color(0xFFB08CFF),
                 ),
               ),
               Expanded(
@@ -468,13 +615,16 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _vendor;
   late final TextEditingController _note;
   late final TextEditingController _cnyCache;
+  late final TextEditingController _cnyWrite;
   late final TextEditingController _cnyInput;
   late final TextEditingController _cnyOutput;
   late final TextEditingController _usdCache;
+  late final TextEditingController _usdWrite;
   late final TextEditingController _usdInput;
   late final TextEditingController _usdOutput;
   late final TextEditingController _peak;
   late final TextEditingController _factor;
+  late String _channelId;
 
   @override
   void initState() {
@@ -486,11 +636,16 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     _vendor = TextEditingController(text: model?.vendor ?? '');
     _note = TextEditingController(text: model?.note ?? '');
     _cnyCache = TextEditingController(text: _fmt(cny.cacheInput));
+    _cnyWrite = TextEditingController(text: _fmt(cny.cacheWrite));
     _cnyInput = TextEditingController(text: _fmt(cny.input));
     _cnyOutput = TextEditingController(text: _fmt(cny.output));
     _usdCache = TextEditingController(text: _fmt(usd.cacheInput));
+    _usdWrite = TextEditingController(text: _fmt(usd.cacheWrite));
     _usdInput = TextEditingController(text: _fmt(usd.input));
     _usdOutput = TextEditingController(text: _fmt(usd.output));
+    _channelId = widget.state.channelById(model?.channelId ?? '') != null
+        ? model!.channelId
+        : kDefaultChannelId;
     _peak = TextEditingController(
       text: _fmt(model?.peakMultiplier ?? 2),
     );
@@ -514,9 +669,11 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _vendor,
       _note,
       _cnyCache,
+      _cnyWrite,
       _cnyInput,
       _cnyOutput,
       _usdCache,
+      _usdWrite,
       _usdInput,
       _usdOutput,
       _peak,
@@ -580,9 +737,31 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                                 const InputDecoration(labelText: '厂商'),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _channelId,
+                            isExpanded: true,
+                            decoration:
+                                const InputDecoration(labelText: '渠道'),
+                            items: [
+                              for (final channel in widget.state.channels)
+                                DropdownMenuItem(
+                                  value: channel.id,
+                                  child: Text(
+                                    channel.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: (value) {
+                              if (value != null) _channelId = value;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         SizedBox(
-                          width: 110,
+                          width: 96,
                           child: TextField(
                             controller: _peak,
                             keyboardType: const TextInputType.numberWithOptions(
@@ -656,9 +835,13 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         Expanded(
                           child: _priceField(_cnyCache, '缓存输入'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(_cnyWrite, '缓存写入'),
+                        ),
+                        const SizedBox(width: 6),
                         Expanded(child: _priceField(_cnyInput, '输入')),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(child: _priceField(_cnyOutput, '输出')),
                       ],
                     ),
@@ -674,9 +857,13 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         Expanded(
                           child: _priceField(_usdCache, '缓存输入'),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(_usdWrite, '缓存写入'),
+                        ),
+                        const SizedBox(width: 6),
                         Expanded(child: _priceField(_usdInput, '输入')),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 6),
                         Expanded(child: _priceField(_usdOutput, '输出')),
                       ],
                     ),
@@ -756,9 +943,11 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         (parseCompactNumber(_factor.text) ?? 2).clamp(0.01, 1000.0);
     setState(() {
       _cnyCache.text = _fmtPrice(base.cny.cacheInput * factor);
+      _cnyWrite.text = _fmtPrice(base.cny.cacheWrite * factor);
       _cnyInput.text = _fmtPrice(base.cny.input * factor);
       _cnyOutput.text = _fmtPrice(base.cny.output * factor);
       _usdCache.text = _fmtPrice(base.usd.cacheInput * factor);
+      _usdWrite.text = _fmtPrice(base.usd.cacheWrite * factor);
       _usdInput.text = _fmtPrice(base.usd.input * factor);
       _usdOutput.text = _fmtPrice(base.usd.output * factor);
       if (_name.text.trim().isEmpty) {
@@ -783,13 +972,16 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       id: widget.model?.id ?? widget.state.nextCustomId(),
       name: name,
       vendor: _vendor.text.trim(),
+      channelId: _channelId,
       cny: TokenPricing(
         cacheInput: _parse(_cnyCache),
+        cacheWrite: _parse(_cnyWrite),
         input: _parse(_cnyInput),
         output: _parse(_cnyOutput),
       ),
       usd: TokenPricing(
         cacheInput: _parse(_usdCache),
+        cacheWrite: _parse(_usdWrite),
         input: _parse(_usdInput),
         output: _parse(_usdOutput),
       ),

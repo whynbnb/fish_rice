@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/format.dart';
 import '../data/default_models.dart';
 import '../logic/calculator.dart';
+import '../models/channel.dart';
 import '../models/model_spec.dart';
 import '../models/planner_config.dart';
 import '../services/app_store.dart';
@@ -14,6 +15,7 @@ class AppState extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
   List<ModelSpec> models = defaultModelCopy();
+  List<Channel> channels = defaultChannelCopy();
   PlannerConfig config = const PlannerConfig();
   bool loaded = false;
 
@@ -39,6 +41,16 @@ class AppState extends ChangeNotifier {
             if (item is Map)
               ModelSpec.fromJson(item.cast<String, dynamic>()),
         ];
+      }
+      final rawChannels = data['channels'];
+      if (rawChannels is List && rawChannels.isNotEmpty) {
+        channels = [
+          for (final item in rawChannels)
+            if (item is Map) Channel.fromJson(item.cast<String, dynamic>()),
+        ];
+      }
+      if (!channels.any((channel) => channel.id == kDefaultChannelId)) {
+        channels = [kDefaultChannels.first, ...channels];
       }
       final rawConfig = data['config'];
       if (rawConfig is Map) {
@@ -67,6 +79,11 @@ class AppState extends ChangeNotifier {
 
   void setCacheHitRate(double value) {
     config = config.copyWith(cacheHitRate: value.clamp(0.0, 1.0));
+    _changed();
+  }
+
+  void setCacheWriteShare(double value) {
+    config = config.copyWith(cacheWriteShare: value.clamp(0.0, 1.0));
     _changed();
   }
 
@@ -125,6 +142,50 @@ class AppState extends ChangeNotifier {
     ];
     if (next.isEmpty) return;
     config = config.copyWith(mix: next);
+    _changed();
+  }
+
+  Channel? channelById(String id) {
+    for (final channel in channels) {
+      if (channel.id == id) return channel;
+    }
+    return null;
+  }
+
+  String channelName(String id) => channelById(id)?.name ?? id;
+
+  void addChannel(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    if (channels.any((channel) => channel.name == trimmed)) return;
+    final id = 'channel-${DateTime.now().microsecondsSinceEpoch}';
+    channels = [...channels, Channel(id: id, name: trimmed)];
+    _changed();
+  }
+
+  void renameChannel(String id, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    channels = [
+      for (final channel in channels)
+        if (channel.id == id) channel.copyWith(name: trimmed) else channel,
+    ];
+    _changed();
+  }
+
+  void removeChannel(String id) {
+    if (id == kDefaultChannelId) return;
+    channels = [
+      for (final channel in channels)
+        if (channel.id != id) channel,
+    ];
+    models = [
+      for (final model in models)
+        if (model.channelId == id)
+          model.copyWith(channelId: kDefaultChannelId)
+        else
+          model,
+    ];
     _changed();
   }
 
@@ -192,6 +253,7 @@ class AppState extends ChangeNotifier {
 
   void resetCatalog() {
     models = defaultModelCopy();
+    channels = defaultChannelCopy();
     config = config.copyWith(mix: const []);
     _changed();
   }
@@ -199,6 +261,7 @@ class AppState extends ChangeNotifier {
   void resetAll() {
     themeMode = ThemeMode.system;
     models = defaultModelCopy();
+    channels = defaultChannelCopy();
     config = const PlannerConfig();
     _changed();
   }
@@ -217,6 +280,7 @@ class AppState extends ChangeNotifier {
       'version': 1,
       'theme': themeMode.name,
       'config': config.toJson(),
+      'channels': [for (final channel in channels) channel.toJson()],
       'models': [for (final model in models) model.toJson()],
     };
     _store.write(_store.encode(data));

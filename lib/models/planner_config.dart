@@ -40,6 +40,7 @@ class PlannerConfig {
   final double budget;
   final Currency currency;
   final double cacheHitRate;
+  final double cacheWriteShare;
   final double inputPerRequest;
   final double outputPerRequest;
   final double peakShare;
@@ -51,6 +52,7 @@ class PlannerConfig {
     this.budget = 0,
     this.currency = Currency.usd,
     this.cacheHitRate = 0,
+    this.cacheWriteShare = 0,
     this.inputPerRequest = 0,
     this.outputPerRequest = 0,
     this.peakShare = 0,
@@ -63,6 +65,7 @@ class PlannerConfig {
     double? budget,
     Currency? currency,
     double? cacheHitRate,
+    double? cacheWriteShare,
     double? inputPerRequest,
     double? outputPerRequest,
     double? peakShare,
@@ -74,6 +77,7 @@ class PlannerConfig {
         budget: budget ?? this.budget,
         currency: currency ?? this.currency,
         cacheHitRate: cacheHitRate ?? this.cacheHitRate,
+        cacheWriteShare: cacheWriteShare ?? this.cacheWriteShare,
         inputPerRequest: inputPerRequest ?? this.inputPerRequest,
         outputPerRequest: outputPerRequest ?? this.outputPerRequest,
         peakShare: peakShare ?? this.peakShare,
@@ -86,6 +90,7 @@ class PlannerConfig {
         'budget': budget,
         'currency': currency.name,
         'cacheHitRate': cacheHitRate,
+        'cacheWriteShare': cacheWriteShare,
         'inputPerRequest': inputPerRequest,
         'outputPerRequest': outputPerRequest,
         'peakShare': peakShare,
@@ -107,6 +112,7 @@ class PlannerConfig {
       budget: _asDouble(json['budget'], 0),
       currency: Currency.fromName(json['currency'] as String?),
       cacheHitRate: _asDouble(json['cacheHitRate'], 0).clamp(0, 1),
+      cacheWriteShare: _asDouble(json['cacheWriteShare'], 0).clamp(0, 1),
       inputPerRequest: _asDouble(json['inputPerRequest'], 0),
       outputPerRequest: _asDouble(json['outputPerRequest'], 0),
       peakShare: _asDouble(json['peakShare'], 0).clamp(0, 1),

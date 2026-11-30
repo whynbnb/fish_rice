@@ -24,6 +24,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('按 DeepSeek 倍率快速填写'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('缓存写入'),
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text('渠道')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('填充'));
     await tester.pumpAndSettle();

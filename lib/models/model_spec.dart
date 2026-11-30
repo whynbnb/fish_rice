@@ -1,3 +1,5 @@
+import 'channel.dart';
+
 enum Currency {
   cny,
   usd;
@@ -19,11 +21,13 @@ enum Currency {
 /// 每 100 万 tokens 的价格。
 class TokenPricing {
   final double cacheInput;
+  final double cacheWrite;
   final double input;
   final double output;
 
   const TokenPricing({
     required this.cacheInput,
+    this.cacheWrite = 0,
     required this.input,
     required this.output,
   });
@@ -33,29 +37,34 @@ class TokenPricing {
 
   TokenPricing times(double factor) => TokenPricing(
         cacheInput: cacheInput * factor,
+        cacheWrite: cacheWrite * factor,
         input: input * factor,
         output: output * factor,
       );
 
   Map<String, dynamic> toJson() => {
         'cacheInput': cacheInput,
+        'cacheWrite': cacheWrite,
         'input': input,
         'output': output,
       };
 
   factory TokenPricing.fromJson(Map<String, dynamic> json) => TokenPricing(
         cacheInput: _asDouble(json['cacheInput']),
+        cacheWrite: _asDouble(json['cacheWrite']),
         input: _asDouble(json['input']),
         output: _asDouble(json['output']),
       );
 
-  bool get isZero => cacheInput == 0 && input == 0 && output == 0;
+  bool get isZero =>
+      cacheInput == 0 && cacheWrite == 0 && input == 0 && output == 0;
 }
 
 class ModelSpec {
   final String id;
   final String name;
   final String vendor;
+  final String channelId;
   final TokenPricing cny;
   final TokenPricing usd;
 
@@ -70,6 +79,7 @@ class ModelSpec {
     required this.id,
     required this.name,
     required this.vendor,
+    this.channelId = kDefaultChannelId,
     required this.cny,
     required this.usd,
     this.peakMultiplier = 2,
@@ -92,6 +102,7 @@ class ModelSpec {
     String? id,
     String? name,
     String? vendor,
+    String? channelId,
     TokenPricing? cny,
     TokenPricing? usd,
     double? peakMultiplier,
@@ -104,6 +115,7 @@ class ModelSpec {
         id: id ?? this.id,
         name: name ?? this.name,
         vendor: vendor ?? this.vendor,
+        channelId: channelId ?? this.channelId,
         cny: cny ?? this.cny,
         usd: usd ?? this.usd,
         peakMultiplier: peakMultiplier ?? this.peakMultiplier,
@@ -117,6 +129,7 @@ class ModelSpec {
         'id': id,
         'name': name,
         'vendor': vendor,
+        'channelId': channelId,
         'cny': cny.toJson(),
         'usd': usd.toJson(),
         'peakMultiplier': peakMultiplier,
@@ -130,6 +143,7 @@ class ModelSpec {
         id: (json['id'] ?? '').toString(),
         name: (json['name'] ?? '未命名模型').toString(),
         vendor: (json['vendor'] ?? '').toString(),
+        channelId: (json['channelId'] ?? kDefaultChannelId).toString(),
         cny: TokenPricing.fromJson(
             (json['cny'] as Map?)?.cast<String, dynamic>() ?? const {}),
         usd: TokenPricing.fromJson(
