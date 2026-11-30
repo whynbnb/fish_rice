@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
+import '../data/call_profiles.dart';
 import '../data/default_models.dart';
 import '../logic/calculator.dart';
 import '../models/channel.dart';
@@ -66,6 +67,16 @@ class AppState extends ChangeNotifier {
         config = PlannerConfig.fromJson(rawConfig.cast<String, dynamic>());
       }
     }
+    if (config.profileId == kCustomProfileId &&
+        config.inputPerRequest <= 0 &&
+        config.outputPerRequest <= 0) {
+      config = config.copyWith(
+        profileId: kDefaultProfileId,
+        cacheHitRate: kDefaultCacheHitRate,
+        inputPerRequest: kDefaultInputPerRequest,
+        outputPerRequest: kDefaultOutputPerRequest,
+      );
+    }
     loaded = true;
     notifyListeners();
   }
@@ -86,28 +97,63 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void applyCallProfile(String id) {
+    final profile = callProfileById(id);
+    if (profile == null) return;
+    config = config.copyWith(
+      profileId: id,
+      cacheHitRate: profile.cacheHitRate,
+      cacheWriteShare: profile.cacheWriteShare,
+      inputPerRequest: profile.inputPerRequest,
+      outputPerRequest: profile.outputPerRequest,
+      peakShare: profile.peakShare,
+    );
+    _changed();
+  }
+
+  void markCustomProfile() {
+    if (config.profileId == kCustomProfileId) return;
+    config = config.copyWith(profileId: kCustomProfileId);
+    _changed();
+  }
+
   void setCacheHitRate(double value) {
-    config = config.copyWith(cacheHitRate: value.clamp(0.0, 1.0));
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      cacheHitRate: value.clamp(0.0, 1.0),
+    );
     _changed();
   }
 
   void setCacheWriteShare(double value) {
-    config = config.copyWith(cacheWriteShare: value.clamp(0.0, 1.0));
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      cacheWriteShare: value.clamp(0.0, 1.0),
+    );
     _changed();
   }
 
   void setInputPerRequest(double value) {
-    config = config.copyWith(inputPerRequest: value < 1 ? 1 : value);
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      inputPerRequest: value < 1 ? 1 : value,
+    );
     _changed();
   }
 
   void setOutputPerRequest(double value) {
-    config = config.copyWith(outputPerRequest: value < 0 ? 0 : value);
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      outputPerRequest: value < 0 ? 0 : value,
+    );
     _changed();
   }
 
   void setPeakShare(double value) {
-    config = config.copyWith(peakShare: value.clamp(0.0, 1.0));
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      peakShare: value.clamp(0.0, 1.0),
+    );
     _changed();
   }
 

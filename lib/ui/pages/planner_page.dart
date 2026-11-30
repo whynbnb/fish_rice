@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../data/call_profiles.dart';
 import '../../models/model_spec.dart';
 import '../../models/planner_config.dart';
 import '../../state/app_state.dart';
@@ -250,6 +251,10 @@ class _ParamsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = state.config;
     final scheme = Theme.of(context).colorScheme;
+    final currentProfileId =
+        callProfileById(config.profileId) == null
+            ? kCustomProfileId
+            : config.profileId;
     final input = config.inputPerRequest;
     final output = config.outputPerRequest;
     final ratio = output <= 0 ? 0.0 : input / output;
@@ -263,7 +268,58 @@ class _ParamsCard extends StatelessWidget {
             title: '调用画像',
             hint: '缓存命中率、输入输出比例和峰时占比越接近真实使用，估算越准。',
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: '预设',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: currentProfileId,
+                      isExpanded: true,
+                      isDense: true,
+                      items: [
+                        for (final profile in kCallProfiles)
+                          DropdownMenuItem(
+                            value: profile.id,
+                            child: Text(
+                              profile.name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        const DropdownMenuItem(
+                          value: kCustomProfileId,
+                          child: Text('自定义'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        if (value == kCustomProfileId) {
+                          state.markCustomProfile();
+                        } else {
+                          state.applyCallProfile(value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const InfoHint(
+                message:
+                    '预设来自 opencode 的限额假设与 2026 年 10 月 coding agent 统计；选择后仍可手动调整，调整后显示为自定义。',
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           LabeledSlider(
             label: '理论缓存命中率',
             valueText: formatPercent(config.cacheHitRate, decimals: 0),

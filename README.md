@@ -22,7 +22,7 @@
 ## 功能
 
 - **预算 → token**：目标金额（USD / CNY）、周期（单次 / 每周 / 每月），全部由你填写。
-- **调用画像**：理论缓存命中率、缓存写入占比、典型输入 / 输出 token、输入输出比例、峰时占比。
+- **调用画像**：理论缓存命中率、缓存写入占比、典型输入 / 输出 token、输入输出比例、峰时占比；内置多套 coding agent 预设，可一键切换或改为自定义。
 - **峰值计价**：DeepSeek 峰时 2×，每个模型可单独设置峰时倍数。
 - **缓存写入**：模型库支持 cache write 价格；按未命中输入中的写入比例计入成本。
 - **混搭与倍率**：倍率直接由有效单价推导（例如 GLM-5.3 约为 DS 的 9.3×）；混搭支持两种拆分方式：
@@ -50,7 +50,25 @@
 倍率         = 模型混合单价 ÷ DeepSeek 混合单价
 ```
 
-`writeShare` 是「缓存写入占比」：未命中输入中写入缓存的比例，写入部分按 cache write 计价。默认 0。
+`writeShare` 是「缓存写入占比」：未命中输入中写入缓存的比例，写入部分按 cache write 计价。
+
+## 调用画像预设
+
+| 预设 | 缓存率 | 写入 | 典型输入 | 典型输出 | 依据 |
+| --- | --- | --- | --- | --- | --- |
+| OpenCode Go 典型 | 98.8% | 0% | 65,800 | 250 | opencode 计算 Go 限额的假设（800 新输入 + 65,000 缓存 + 250 输出） |
+| OpenCode 实测 | 94% | 1% | 95,000 | 250 | Requesty 2026-10：OpenCode 缓存率 93.75%、平均输入约 95K |
+| Claude Code 实测 | 85% | 5% | 84,000 | 300 | Requesty 2026-10：Claude Code 缓存率 85.22%、平均输入约 84K |
+| 长上下文 | 95% | 1% | 150,000 | 300 | Agent Burn Index 2026-10 输入分布（中位 99.7K，p90 280K） |
+| 轻量问答 | 50% | 0% | 4,000 | 600 | 非 agent 场景估算 |
+
+参考：
+
+- [Requesty — coding agent cache hit rate, Oct 2026](https://www.requesty.ai/data/coding-agent-cache-hit-rate-oct-2026)
+- [Standard Compute — Agent Burn Index, Oct 2026](https://standardcompute.com/agent-burn-index)
+- [Ruvicode — coding agent token usage per task](https://ruvicode.com/blog/coding-agent-token-usage-per-task)
+
+选中预设后可继续手动调整任意参数，调整后预设显示为「自定义」。默认使用 OpenCode Go 典型；预算仍为 0，需要手动填写。
 
 峰时价格 = 平时价格 × 峰时倍数，再按峰时占比加权。
 

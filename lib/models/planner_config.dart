@@ -1,6 +1,10 @@
 import '../models/model_spec.dart';
 
 const String kBaseModelId = 'deepseek-v4.1-flash';
+const String kDefaultProfileId = 'opencode-go';
+const double kDefaultCacheHitRate = 0.9878;
+const double kDefaultInputPerRequest = 65800;
+const double kDefaultOutputPerRequest = 250;
 
 enum MixMode {
   budgetShare,
@@ -37,6 +41,7 @@ class MixEntry {
 }
 
 class PlannerConfig {
+  final String profileId;
   final double budget;
   final Currency currency;
   final double cacheHitRate;
@@ -49,12 +54,13 @@ class PlannerConfig {
   final List<MixEntry> mix;
 
   const PlannerConfig({
+    this.profileId = kDefaultProfileId,
     this.budget = 0,
     this.currency = Currency.usd,
-    this.cacheHitRate = 0,
+    this.cacheHitRate = kDefaultCacheHitRate,
     this.cacheWriteShare = 0,
-    this.inputPerRequest = 0,
-    this.outputPerRequest = 0,
+    this.inputPerRequest = kDefaultInputPerRequest,
+    this.outputPerRequest = kDefaultOutputPerRequest,
     this.peakShare = 0,
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
@@ -62,6 +68,7 @@ class PlannerConfig {
   });
 
   PlannerConfig copyWith({
+    String? profileId,
     double? budget,
     Currency? currency,
     double? cacheHitRate,
@@ -74,6 +81,7 @@ class PlannerConfig {
     List<MixEntry>? mix,
   }) =>
       PlannerConfig(
+        profileId: profileId ?? this.profileId,
         budget: budget ?? this.budget,
         currency: currency ?? this.currency,
         cacheHitRate: cacheHitRate ?? this.cacheHitRate,
@@ -87,6 +95,7 @@ class PlannerConfig {
       );
 
   Map<String, dynamic> toJson() => {
+        'profileId': profileId,
         'budget': budget,
         'currency': currency.name,
         'cacheHitRate': cacheHitRate,
@@ -109,12 +118,16 @@ class PlannerConfig {
       }
     }
     return PlannerConfig(
+      profileId: (json['profileId'] ?? 'custom').toString(),
       budget: _asDouble(json['budget'], 0),
       currency: Currency.fromName(json['currency'] as String?),
-      cacheHitRate: _asDouble(json['cacheHitRate'], 0).clamp(0, 1),
+      cacheHitRate:
+          _asDouble(json['cacheHitRate'], kDefaultCacheHitRate).clamp(0, 1),
       cacheWriteShare: _asDouble(json['cacheWriteShare'], 0).clamp(0, 1),
-      inputPerRequest: _asDouble(json['inputPerRequest'], 0),
-      outputPerRequest: _asDouble(json['outputPerRequest'], 0),
+      inputPerRequest:
+          _asDouble(json['inputPerRequest'], kDefaultInputPerRequest),
+      outputPerRequest:
+          _asDouble(json['outputPerRequest'], kDefaultOutputPerRequest),
       peakShare: _asDouble(json['peakShare'], 0).clamp(0, 1),
       periodDays: (json['periodDays'] as num?)?.toInt() ?? 30,
       mixMode: MixMode.values.firstWhere(

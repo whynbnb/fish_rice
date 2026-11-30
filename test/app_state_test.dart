@@ -1,3 +1,4 @@
+import 'package:fish_rice/data/call_profiles.dart';
 import 'package:fish_rice/models/channel.dart';
 import 'package:fish_rice/models/planner_config.dart';
 import 'package:fish_rice/services/app_store.dart';
@@ -15,7 +16,8 @@ void main() {
     expect(state.channels.first.id, kDefaultChannelId);
     expect(state.models.first.id, kBaseModelId);
     expect(state.config.budget, 0);
-    expect(state.config.cacheHitRate, 0);
+    expect(state.config.profileId, kDefaultProfileId);
+    expect(state.config.inputPerRequest, kDefaultInputPerRequest);
     expect(state.config.mix, isEmpty);
     expect(state.visibleModels.length, 32);
     expect(state.hiddenCount, 0);
@@ -44,6 +46,21 @@ void main() {
     state.toggleModelVisibility(kBaseModelId);
     expect(state.hiddenCount, 0);
     expect(state.visibleModels.any((m) => m.id == kBaseModelId), isTrue);
+  });
+
+  test('调用画像预设可切换，手动修改后变为自定义', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+
+    state.applyCallProfile('claude-code');
+    expect(state.config.profileId, 'claude-code');
+    expect(state.config.cacheHitRate, 0.85);
+    expect(state.config.inputPerRequest, 84000);
+    expect(state.config.outputPerRequest, 300);
+
+    state.setCacheHitRate(0.9);
+    expect(state.config.profileId, kCustomProfileId);
+    expect(state.config.cacheHitRate, 0.9);
   });
 
   test('保存多个方案、自动命名并载入', () async {
