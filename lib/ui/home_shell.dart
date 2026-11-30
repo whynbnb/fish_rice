@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import 'pages/compare_page.dart';
 import 'pages/models_page.dart';
 import 'pages/planner_page.dart';
+import 'pages/scenarios_page.dart';
 import 'pages/settings_page.dart';
 import 'widgets/brand.dart';
 import 'widgets/common.dart';
@@ -24,6 +25,7 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _destinations = [
     _Destination('规划器', Icons.donut_large_rounded, Icons.donut_large_outlined),
+    _Destination('方案', Icons.bookmarks_outlined, Icons.bookmarks_rounded),
     _Destination('对比', Icons.bar_chart_rounded, Icons.bar_chart_outlined),
     _Destination('模型库', Icons.dns_rounded, Icons.dns_outlined),
     _Destination('设置', Icons.tune_rounded, Icons.tune_outlined),
@@ -34,6 +36,10 @@ class _HomeShellState extends State<HomeShell> {
     final wide = MediaQuery.sizeOf(context).width >= 880;
     final pages = [
       PlannerPage(state: widget.state),
+      ScenariosPage(
+        state: widget.state,
+        onOpenPlanner: () => setState(() => _index = 0),
+      ),
       ComparePage(state: widget.state),
       ModelsPage(state: widget.state),
       SettingsPage(state: widget.state),

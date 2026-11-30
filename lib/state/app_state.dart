@@ -6,6 +6,7 @@ import '../logic/calculator.dart';
 import '../models/channel.dart';
 import '../models/model_spec.dart';
 import '../models/planner_config.dart';
+import '../models/saved_plan.dart';
 import '../services/app_store.dart';
 
 class AppState extends ChangeNotifier {
@@ -16,6 +17,7 @@ class AppState extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   List<ModelSpec> models = defaultModelCopy();
   List<Channel> channels = defaultChannelCopy();
+  List<SavedPlan> scenarios = [];
   PlannerConfig config = const PlannerConfig();
   bool loaded = false;
 
@@ -51,6 +53,13 @@ class AppState extends ChangeNotifier {
       }
       if (!channels.any((channel) => channel.id == kDefaultChannelId)) {
         channels = [kDefaultChannels.first, ...channels];
+      }
+      final rawScenarios = data['scenarios'];
+      if (rawScenarios is List) {
+        scenarios = [
+          for (final item in rawScenarios)
+            if (item is Map) SavedPlan.fromJson(item.cast<String, dynamic>()),
+        ];
       }
       final rawConfig = data['config'];
       if (rawConfig is Map) {
@@ -142,6 +151,75 @@ class AppState extends ChangeNotifier {
     ];
     if (next.isEmpty) return;
     config = config.copyWith(mix: next);
+    _changed();
+  }
+
+  String defaultScenarioName() {
+    final cache = (config.cacheHitRate * 100).round();
+    final mix = config.mix;
+    String mixLabel;
+    if (mix.isEmpty) {
+      mixLabel = '空混搭';
+    } else if (mix.length == 1) {
+      mixLabel = '单模型';
+    } else {
+      final weights = [
+        for (final entry in mix) (entry.weight * 100).round().clamp(1, 1000),
+      ];
+      final divisor = weights.reduce(_gcd);
+      mixLabel = weights.map((weight) => weight ~/ divisor).join(':');
+    }
+    return '缓存 $cache% · $mixLabel';
+  }
+
+  String saveCurrentScenario() {
+    final base = defaultScenarioName();
+    var name = base;
+    var index = 2;
+    while (scenarios.any((scenario) => scenario.name == name)) {
+      name = '$base ($index)';
+      index++;
+    }
+    scenarios = [
+      SavedPlan(
+        id: 'plan-${DateTime.now().microsecondsSinceEpoch}',
+        name: name,
+        config: config,
+        createdAt: DateTime.now(),
+      ),
+      ...scenarios,
+    ];
+    _changed();
+    return name;
+  }
+
+  void removeScenario(String id) {
+    scenarios = [
+      for (final scenario in scenarios)
+        if (scenario.id != id) scenario,
+    ];
+    _changed();
+  }
+
+  void renameScenario(String id, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    scenarios = [
+      for (final scenario in scenarios)
+        if (scenario.id == id) scenario.copyWith(name: trimmed) else scenario,
+    ];
+    _changed();
+  }
+
+  PlanResult scenarioPlan(SavedPlan scenario) => computePlan(
+        config: scenario.config,
+        models: visibleModels,
+      );
+
+  void applyScenario(String id) {
+    final index = scenarios.indexWhere((scenario) => scenario.id == id);
+    if (index < 0) return;
+    config = scenarios[index].config;
     _changed();
   }
 
@@ -281,10 +359,13 @@ class AppState extends ChangeNotifier {
       'theme': themeMode.name,
       'config': config.toJson(),
       'channels': [for (final channel in channels) channel.toJson()],
+      'scenarios': [for (final scenario in scenarios) scenario.toJson()],
       'models': [for (final model in models) model.toJson()],
     };
     _store.write(_store.encode(data));
   }
+
+  int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);
 
   ThemeMode _themeFromName(String? name) {
     switch (name) {

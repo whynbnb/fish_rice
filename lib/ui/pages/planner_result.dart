@@ -94,6 +94,23 @@ class PlanResultCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              Tooltip(
+                message: '保存为方案',
+                child: IconButton(
+                  onPressed: () {
+                    final name = state.saveCurrentScenario();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('已保存方案：$name')),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.bookmark_add_outlined,
+                    size: 18,
+                    color: Colors.white.withValues(alpha: 0.75),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

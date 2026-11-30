@@ -46,6 +46,47 @@ void main() {
     expect(state.visibleModels.any((m) => m.id == kBaseModelId), isTrue);
   });
 
+  test('保存多个方案、自动命名并载入', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(100);
+    state.setInputPerRequest(20000);
+    state.setOutputPerRequest(2000);
+    state.addMixModel(kBaseModelId);
+    state.addMixModel('glm-5.3');
+    state.setMixWeight(kBaseModelId, 0.25);
+    state.setMixWeight('glm-5.3', 0.75);
+    state.setCacheHitRate(0.95);
+
+    final first = state.saveCurrentScenario();
+    expect(first, '缓存 95% · 1:3');
+    expect(state.scenarios.length, 1);
+    expect(state.scenarioPlan(state.scenarios.first).totalTokens,
+        greaterThan(0));
+
+    state.setCacheHitRate(0.98);
+    state.setMixWeight(kBaseModelId, 0.5);
+    state.setMixWeight('glm-5.3', 0.5);
+    final second = state.saveCurrentScenario();
+    expect(second, '缓存 98% · 1:1');
+    expect(state.scenarios.length, 2);
+    expect(state.scenarios.first.name, second);
+
+    final oldId = state.scenarios.last.id;
+    state.applyScenario(oldId);
+    expect(state.config.cacheHitRate, 0.95);
+    expect(state.config.mix.first.weight, 0.25);
+
+    state.renameScenario(oldId, '95 缓存 / 1:3');
+    expect(
+      state.scenarios.firstWhere((scenario) => scenario.id == oldId).name,
+      '95 缓存 / 1:3',
+    );
+
+    state.removeScenario(oldId);
+    expect(state.scenarios.length, 1);
+  });
+
   test('自定义渠道，删除后模型回到默认渠道', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
