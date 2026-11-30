@@ -1,0 +1,588 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format.dart';
+import '../../logic/calculator.dart';
+import '../../models/model_spec.dart';
+import '../../models/planner_config.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/inputs.dart';
+
+class ComparePage extends StatelessWidget {
+  final AppState state;
+
+  const ComparePage({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final config = state.config;
+    final entries = <_CompareEntry>[];
+
+    for (final model in state.models) {
+      final result = computePlan(
+        config: config.copyWith(
+          mix: [MixEntry(modelId: model.id, weight: 1)],
+          mixMode: MixMode.budgetShare,
+        ),
+        models: state.models,
+      );
+      if (result.usages.isEmpty) continue;
+      entries.add(_CompareEntry(model: model, result: result));
+    }
+    entries.sort((a, b) => b.result.totalTokens.compareTo(a.result.totalTokens));
+    final maxTokens = entries.isEmpty
+        ? 0.0
+        : entries.first.result.totalTokens;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        MediaQuery.sizeOf(context).width >= 1000 ? 30 : 16,
+        MediaQuery.sizeOf(context).width >= 1000 ? 28 : 18,
+        MediaQuery.sizeOf(context).width >= 1000 ? 30 : 16,
+        48,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1240),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '模型对比',
+                style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      fontSize: MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.8,
+                    ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '同一笔预算、同一套调用画像，谁的米饭更耐吃。',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    ),
+              ),
+              const SizedBox(height: 20),
+              _ParamSummary(state: state),
+              const SizedBox(height: 16),
+              GlassCard(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionHeader(
+                      title: '单模型全预算',
+                      subtitle: '把 ${formatMoney(config.budget, config.currency)} 全部花在一个模型上',
+                      trailing: Pill(
+                        text: config.periodDays <= 0
+                            ? '一次性'
+                            : '${config.periodDays} 天',
+                        color: scheme.primary,
+                        icon: Icons.timer_outlined,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (entries.isEmpty)
+                      const EmptyHint(message: '模型库是空的，先去添加模型')
+                    else
+                      for (var i = 0; i < entries.length; i++) ...[
+                        _CompareRow(
+                          entry: entries[i],
+                          maxTokens: maxTokens,
+                          currency: config.currency,
+                        ),
+                        if (i != entries.length - 1)
+                          const SizedBox(height: 18),
+                      ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              _PriceTable(
+                entries: entries,
+                config: config,
+              ),
+              const SizedBox(height: 16),
+              _ReverseCard(state: state),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompareEntry {
+  final ModelSpec model;
+  final PlanResult result;
+
+  const _CompareEntry({required this.model, required this.result});
+}
+
+class _ParamSummary extends StatelessWidget {
+  final AppState state;
+
+  const _ParamSummary({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final config = state.config;
+    final scheme = Theme.of(context).colorScheme;
+    final items = [
+      ('预算', formatMoney(config.budget, config.currency)),
+      ('币种', config.currency.code),
+      ('缓存率', formatPercent(config.cacheHitRate, decimals: 0)),
+      (
+        '输入 / 输出',
+        '${formatTokens(config.inputPerRequest)} / ${formatTokens(config.outputPerRequest)}'
+      ),
+      ('峰时', formatPercent(config.peakShare, decimals: 0)),
+    ];
+
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      radius: 18,
+      child: Wrap(
+        spacing: 22,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.tune_rounded, size: 15, color: scheme.primary),
+              const SizedBox(width: 6),
+              Text(
+                '调用画像',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          for (final item in items)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${item.$1} ',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurface.withValues(alpha: 0.42),
+                  ),
+                ),
+                Text(
+                  item.$2,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompareRow extends StatelessWidget {
+  final _CompareEntry entry;
+  final double maxTokens;
+  final Currency currency;
+
+  const _CompareRow({
+    required this.entry,
+    required this.maxTokens,
+    required this.currency,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final usage = entry.result.usages.first;
+    final color =
+        AppColors.modelColor(entry.model.colorIndex, Theme.of(context).brightness);
+    final factor = maxTokens <= 0
+        ? 0.0
+        : (usage.totalTokens / maxTokens).clamp(0.015, 1.0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                entry.model.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (entry.model.vendor.isNotEmpty)
+              Text(
+                entry.model.vendor,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurface.withValues(alpha: 0.4),
+                ),
+              ),
+            const SizedBox(width: 10),
+            Pill(
+              text: '${formatMultiplier(usage.multiplier)} DS',
+              color: color,
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '${formatTokens(usage.totalTokens)} tokens',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 9,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Container(
+                    color:
+                        scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: factor,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [color.withValues(alpha: 0.65), color],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 7),
+        Row(
+          children: [
+            Text(
+              '${formatTokens(usage.requests)} 次请求',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '实际单价 ${formatUnitPrice(usage.unitCostPerMillion, currency)}/1M',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '每天 ${formatTokens(entry.result.dailyTokens)}',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PriceTable extends StatelessWidget {
+  final List<_CompareEntry> entries;
+  final PlannerConfig config;
+
+  const _PriceTable({required this.entries, required this.config});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: '有效单价',
+            subtitle: '已代入缓存命中率与峰时占比，单位：${config.currency.code} / 百万 token',
+          ),
+          const SizedBox(height: 14),
+          _PriceHeaderRow(currency: config.currency),
+          const SizedBox(height: 6),
+          for (var i = 0; i < entries.length; i++) ...[
+            _PriceDataRow(entry: entries[i], config: config),
+            if (i != entries.length - 1)
+              Divider(
+                height: 18,
+                color: scheme.outlineVariant.withValues(alpha: 0.35),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PriceHeaderRow extends StatelessWidget {
+  final Currency currency;
+
+  const _PriceHeaderRow({required this.currency});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontSize: 10,
+      fontWeight: FontWeight.w600,
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
+    );
+    return Row(
+      children: [
+        const Expanded(flex: 4, child: Text('模型', style: TextStyle(fontSize: 10))),
+        Expanded(
+          flex: 2,
+          child: Text('缓存输入', style: style, textAlign: TextAlign.right),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('输入', style: style, textAlign: TextAlign.right),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('输出', style: style, textAlign: TextAlign.right),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text('混合单价', style: style, textAlign: TextAlign.right),
+        ),
+      ],
+    );
+  }
+}
+
+class _PriceDataRow extends StatelessWidget {
+  final _CompareEntry entry;
+  final PlannerConfig config;
+
+  const _PriceDataRow({required this.entry, required this.config});
+
+  @override
+  Widget build(BuildContext context) {
+    final pricing = entry.model.pricingFor(config.currency);
+    final usage = entry.result.usages.first;
+    final color =
+        AppColors.modelColor(entry.model.colorIndex, Theme.of(context).brightness);
+    final cellStyle = const TextStyle(
+      fontSize: 11.5,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+
+    return Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  entry.model.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(
+            formatUnitPrice(pricing.cacheInput, config.currency),
+            textAlign: TextAlign.right,
+            style: cellStyle,
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(
+            formatUnitPrice(pricing.input, config.currency),
+            textAlign: TextAlign.right,
+            style: cellStyle,
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(
+            formatUnitPrice(pricing.output, config.currency),
+            textAlign: TextAlign.right,
+            style: cellStyle,
+          ),
+        ),
+        Expanded(
+          flex: 2,
+          child: Text(
+            formatUnitPrice(usage.unitCostPerMillion, config.currency),
+            textAlign: TextAlign.right,
+            style: cellStyle.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReverseCard extends StatefulWidget {
+  final AppState state;
+
+  const _ReverseCard({required this.state});
+
+  @override
+  State<_ReverseCard> createState() => _ReverseCardState();
+}
+
+class _ReverseCardState extends State<_ReverseCard> {
+  final _controller = TextEditingController(text: '1B');
+  double _target = 1e9;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final config = widget.state.config;
+    final rows = <(ModelSpec, double)>[];
+    for (final model in widget.state.models) {
+      final unit = effectiveUnitCost(model, config);
+      if (unit <= 0) continue;
+      rows.add((model, _target / 1e6 * unit));
+    }
+    rows.sort((a, b) => a.$2.compareTo(b.$2));
+
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeader(
+            title: '反算预算',
+            subtitle: '先定目标 token，再看这碗饭要花多少钱',
+            trailing: Pill(
+              text: '按当前调用画像',
+              color: scheme.tertiary,
+              icon: Icons.swap_horiz_rounded,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: 260,
+            child: TextField(
+              controller: _controller,
+              decoration: const InputDecoration(
+                labelText: '目标 token',
+                suffixText: 'tokens',
+                prefixIcon: Icon(Icons.flag_outlined, size: 18),
+              ),
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              onChanged: (text) {
+                final value = parseCompactNumber(text);
+                if (value != null && value > 0) {
+                  setState(() => _target = value);
+                }
+              },
+            ),
+          ),
+          const SizedBox(height: 16),
+          for (var i = 0; i < rows.length; i++) ...[
+            Row(
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: AppColors.modelColor(
+                      rows[i].$1.colorIndex,
+                      Theme.of(context).brightness,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    rows[i].$1.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Text(
+                  formatMoney(rows[i].$2, config.currency),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            if (i != rows.length - 1) const SizedBox(height: 10),
+          ],
+          if (rows.isEmpty)
+            const EmptyHint(message: '没有可计算的模型'),
+        ],
+      ),
+    );
+  }
+}

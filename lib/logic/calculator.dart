@@ -1,0 +1,226 @@
+import 'dart:math' as math;
+
+import '../models/model_spec.dart';
+import '../models/planner_config.dart';
+
+/// 单个模型在当前规划参数下的用量结果。
+class ModelUsage {
+  final ModelSpec model;
+  final double share;
+  final double spend;
+  final double requests;
+  final double inputTokens;
+  final double cachedInputTokens;
+  final double uncachedInputTokens;
+  final double outputTokens;
+  final double totalTokens;
+  final double unitCostPerMillion;
+  final double multiplier;
+  final double cacheCost;
+  final double missCost;
+  final double outputCost;
+
+  const ModelUsage({
+    required this.model,
+    required this.share,
+    required this.spend,
+    required this.requests,
+    required this.inputTokens,
+    required this.cachedInputTokens,
+    required this.uncachedInputTokens,
+    required this.outputTokens,
+    required this.totalTokens,
+    required this.unitCostPerMillion,
+    required this.multiplier,
+    required this.cacheCost,
+    required this.missCost,
+    required this.outputCost,
+  });
+}
+
+class PlanResult {
+  final List<ModelUsage> usages;
+  final double budget;
+  final double totalTokens;
+  final double totalInput;
+  final double totalCached;
+  final double totalOutput;
+  final double totalRequests;
+  final double totalSpend;
+  final int days;
+  final double dailyTokens;
+  final double blendedUnitCost;
+  final double blendedMultiplier;
+  final double cacheSavings;
+
+  const PlanResult({
+    required this.usages,
+    required this.budget,
+    required this.totalTokens,
+    required this.totalInput,
+    required this.totalCached,
+    required this.totalOutput,
+    required this.totalRequests,
+    required this.totalSpend,
+    required this.days,
+    required this.dailyTokens,
+    required this.blendedUnitCost,
+    required this.blendedMultiplier,
+    required this.cacheSavings,
+  });
+
+  bool get isEmpty => usages.isEmpty || totalTokens <= 0;
+
+  double get cacheHitRate =>
+      totalInput <= 0 ? 0 : totalCached / totalInput;
+
+  /// 每个模型平均每条请求的 token 数（用于展示）。
+  double get tokensPerRequest => totalRequests <= 0 ? 0 : totalTokens / totalRequests;
+}
+
+/// 有效输入单价（把缓存命中率折算进去），单位：币种 / 百万 token。
+double effectiveInputUnit(ModelSpec model, PlannerConfig config) {
+  final pricing = model.pricingFor(config.currency);
+  final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
+  final cachePrice = pricing.cacheInput * peakFactor;
+  final inputPrice = pricing.input * peakFactor;
+  return config.cacheHitRate * cachePrice +
+      (1 - config.cacheHitRate) * inputPrice;
+}
+
+/// 混合单价：按典型输入/输出比例折算，单位：币种 / 百万 token。
+double effectiveUnitCost(ModelSpec model, PlannerConfig config) {
+  final input = math.max(1.0, config.inputPerRequest);
+  final output = math.max(0.0, config.outputPerRequest);
+  final total = input + output;
+  final pricing = model.pricingFor(config.currency);
+  final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
+  final outputPrice = pricing.output * peakFactor;
+  return (input * effectiveInputUnit(model, config) + output * outputPrice) /
+      total;
+}
+
+PlanResult computePlan({
+  required PlannerConfig config,
+  required List<ModelSpec> models,
+}) {
+  final byId = {for (final model in models) model.id: model};
+  final entries = <MixEntry>[
+    for (final entry in config.mix)
+      if (entry.weight > 0 && byId.containsKey(entry.modelId)) entry,
+  ];
+  if (entries.isEmpty && models.isNotEmpty) {
+    entries.add(MixEntry(modelId: models.first.id, weight: 1));
+  }
+
+  final totalWeight = entries.fold<double>(0, (sum, e) => sum + e.weight);
+  final budget = math.max(0.0, config.budget);
+  final inputPerRequest = math.max(1.0, config.inputPerRequest);
+  final outputPerRequest = math.max(0.0, config.outputPerRequest);
+  final perRequest = inputPerRequest + outputPerRequest;
+  final cacheRate = config.cacheHitRate.clamp(0.0, 1.0);
+
+  final base = byId[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
+  final baseUnit =
+      base == null ? 0.0 : effectiveUnitCost(base, config);
+
+  final shares = <String, double>{};
+  final unitCosts = <String, double>{};
+  var weightedUnit = 0.0;
+
+  for (final entry in entries) {
+    final model = byId[entry.modelId]!;
+    final share = totalWeight <= 0 ? 0.0 : entry.weight / totalWeight;
+    final unitCost = effectiveUnitCost(model, config);
+    shares[model.id] = share;
+    unitCosts[model.id] = unitCost;
+    weightedUnit += share * unitCost;
+  }
+
+  final usageTotalTokens = weightedUnit > 0 && budget > 0
+      ? budget / weightedUnit * 1e6
+      : 0.0;
+
+  final usages = <ModelUsage>[];
+  for (final entry in entries) {
+    final model = byId[entry.modelId]!;
+    final share = shares[model.id]!;
+    final unitCost = unitCosts[model.id]!;
+    if (unitCost <= 0) continue;
+
+    final tokens = config.mixMode == MixMode.budgetShare
+        ? (budget * share) / unitCost * 1e6
+        : usageTotalTokens * share;
+
+    final requests = tokens / perRequest;
+    final inputTokens = tokens * (inputPerRequest / perRequest);
+    final cachedTokens = inputTokens * cacheRate;
+    final outputTokens = tokens * (outputPerRequest / perRequest);
+    final pricing = model.pricingFor(config.currency);
+    final peakFactor = 1 + (model.peakMultiplier - 1) * config.peakShare;
+    final cachePrice = pricing.cacheInput * peakFactor;
+    final inputPrice = pricing.input * peakFactor;
+    final outputPrice = pricing.output * peakFactor;
+
+    final cacheCost = cachedTokens * cachePrice / 1e6;
+    final missCost =
+        (inputTokens - cachedTokens) * inputPrice / 1e6;
+    final outputCost = outputTokens * outputPrice / 1e6;
+
+    usages.add(ModelUsage(
+      model: model,
+      share: share,
+      spend: cacheCost + missCost + outputCost,
+      requests: requests,
+      inputTokens: inputTokens,
+      cachedInputTokens: cachedTokens,
+      uncachedInputTokens: inputTokens - cachedTokens,
+      outputTokens: outputTokens,
+      totalTokens: tokens,
+      unitCostPerMillion: unitCost,
+      multiplier: baseUnit > 0 ? unitCost / baseUnit : 1,
+      cacheCost: cacheCost,
+      missCost: missCost,
+      outputCost: outputCost,
+    ));
+  }
+
+  double sum(double Function(ModelUsage) selector) =>
+      usages.fold<double>(0, (value, usage) => value + selector(usage));
+
+  final totalTokens = sum((u) => u.totalTokens);
+  final totalInput = sum((u) => u.inputTokens);
+  final totalCached = sum((u) => u.cachedInputTokens);
+  final totalOutput = sum((u) => u.outputTokens);
+  final totalRequests = sum((u) => u.requests);
+  final totalSpend = sum((u) => u.spend);
+  final days = config.periodDays <= 0 ? 1 : config.periodDays;
+
+  final cacheSavings = <double>[
+    for (final usage in usages)
+      usage.cachedInputTokens *
+          (usage.model.pricingFor(config.currency).input *
+                  (1 + (usage.model.peakMultiplier - 1) * config.peakShare) -
+              usage.model.pricingFor(config.currency).cacheInput *
+                  (1 + (usage.model.peakMultiplier - 1) * config.peakShare)) /
+          1e6,
+  ].fold<double>(0, (a, b) => a + b);
+
+  return PlanResult(
+    usages: usages,
+    budget: budget,
+    totalTokens: totalTokens,
+    totalInput: totalInput,
+    totalCached: totalCached,
+    totalOutput: totalOutput,
+    totalRequests: totalRequests,
+    totalSpend: totalSpend,
+    days: days,
+    dailyTokens: totalTokens / days,
+    blendedUnitCost: totalTokens > 0 ? totalSpend / totalTokens * 1e6 : 0,
+    blendedMultiplier: totalTokens > 0
+        ? sum((u) => u.multiplier * u.totalTokens) / totalTokens
+        : 0,
+    cacheSavings: cacheSavings,
+  );
+}

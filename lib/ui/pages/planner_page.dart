@@ -1,0 +1,615 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format.dart';
+import '../../models/model_spec.dart';
+import '../../models/planner_config.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/inputs.dart';
+import 'planner_result.dart';
+
+class PlannerPage extends StatelessWidget {
+  final AppState state;
+
+  const PlannerPage({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 1000;
+        final plan = state.plan;
+
+        final left = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _BudgetCard(state: state),
+            const SizedBox(height: 16),
+            _ParamsCard(state: state),
+            const SizedBox(height: 16),
+            _MixCard(state: state),
+          ],
+        );
+
+        final right = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PlanResultCard(state: state, plan: plan),
+            const SizedBox(height: 16),
+            PlanBreakdownCard(state: state, plan: plan),
+            const SizedBox(height: 16),
+            _TipCard(state: state),
+          ],
+        );
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            wide ? 30 : 16,
+            wide ? 28 : 18,
+            wide ? 30 : 16,
+            48,
+          ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1240),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Header(state: state),
+                  const SizedBox(height: 22),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 5, child: left),
+                        const SizedBox(width: 18),
+                        Expanded(flex: 6, child: right),
+                      ],
+                    )
+                  else ...[
+                    _BudgetCard(state: state),
+                    const SizedBox(height: 16),
+                    PlanResultCard(state: state, plan: plan),
+                    const SizedBox(height: 16),
+                    _ParamsCard(state: state),
+                    const SizedBox(height: 16),
+                    _MixCard(state: state),
+                    const SizedBox(height: 16),
+                    PlanBreakdownCard(state: state, plan: plan),
+                    const SizedBox(height: 16),
+                    _TipCard(state: state),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  final AppState state;
+
+  const _Header({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final wide = MediaQuery.sizeOf(context).width > 700;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '用量规划',
+                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                          fontSize: wide ? 32 : 27,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.8,
+                        ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Pill(
+                    text: 'token plan',
+                    color: AppColors.aqua,
+                    icon: Icons.auto_awesome_rounded,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '设定预算与缓存率，算出这条大肥鱼还能吃掉多少米饭。',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurface.withValues(alpha: 0.55),
+                    ),
+              ),
+            ],
+          ),
+        ),
+        if (wide)
+          Pill(
+            text:
+                '${state.config.periodDays > 0 ? '${state.config.periodDays} 天周期' : '一次性'} · ${state.currency.code}',
+            icon: Icons.calendar_today_rounded,
+            outlined: true,
+          ),
+      ],
+    );
+  }
+}
+
+class _BudgetCard extends StatelessWidget {
+  final AppState state;
+
+  const _BudgetCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final config = state.config;
+    const quick = [10.0, 50.0, 100.0, 500.0];
+
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SectionHeader(
+                  title: '目标预算',
+                  subtitle: '这笔钱打算喂给哪个 coding plan',
+                  trailing: null,
+                ),
+              ),
+              SegmentedButton<Currency>(
+                segments: const [
+                  ButtonSegment(
+                    value: Currency.usd,
+                    label: Text('USD'),
+                  ),
+                  ButtonSegment(
+                    value: Currency.cny,
+                    label: Text('CNY'),
+                  ),
+                ],
+                selected: {config.currency},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    state.setCurrency(selection.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          MoneyField(
+            value: config.budget,
+            currency: config.currency,
+            onChanged: state.setBudget,
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final amount in quick)
+                QuickAmount(
+                  label: '${config.currency.symbol}${amount.round()}',
+                  selected: (config.budget - amount).abs() < 0.001,
+                  onTap: () {
+                    FocusScope.of(context).unfocus();
+                    state.setBudget(amount);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Divider(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '周期',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                ),
+              ),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 0, label: Text('单次')),
+                  ButtonSegment(value: 7, label: Text('每周')),
+                  ButtonSegment(value: 30, label: Text('每月')),
+                ],
+                selected: {config.periodDays},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    state.setPeriodDays(selection.first),
+              ),
+            ],
+          ),
+          if (config.periodDays > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              '每天预算约 ${formatMoney(config.budget / config.periodDays, config.currency)}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    color: scheme.onSurface.withValues(alpha: 0.45),
+                  ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ParamsCard extends StatelessWidget {
+  final AppState state;
+
+  const _ParamsCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final config = state.config;
+    final scheme = Theme.of(context).colorScheme;
+    final input = config.inputPerRequest;
+    final output = config.outputPerRequest;
+    final ratio = output <= 0 ? 0.0 : input / output;
+
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(
+            title: '调用画像',
+            subtitle: '越贴近真实使用，估算越准',
+          ),
+          const SizedBox(height: 18),
+          LabeledSlider(
+            label: '理论缓存命中率',
+            valueText: formatPercent(config.cacheHitRate, decimals: 0),
+            value: config.cacheHitRate,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            onChanged: state.setCacheHitRate,
+            hint: '缓存命中的输入按 cache input 计价，通常便宜一个数量级',
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: TokenField(
+                  label: '典型输入',
+                  value: input,
+                  icon: Icons.download_rounded,
+                  onChanged: state.setInputPerRequest,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TokenField(
+                  label: '典型输出',
+                  value: output,
+                  icon: Icons.upload_rounded,
+                  onChanged: state.setOutputPerRequest,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '每条请求约 ${formatTokens(input + output)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 11.5,
+                  color: scheme.onSurface.withValues(alpha: 0.45),
+                ),
+          ),
+          const SizedBox(height: 14),
+          LabeledSlider(
+            label: '峰时占比',
+            valueText: formatPercent(config.peakShare, decimals: 0),
+            value: config.peakShare,
+            min: 0,
+            max: 1,
+            divisions: 20,
+            onChanged: state.setPeakShare,
+            hint: '峰时价格按各模型倍数计算（DeepSeek 为 2×）',
+          ),
+        ],
+      ),
+    );
+  }
+
+  String formatRatio(double ratio) {
+    if (!ratio.isFinite || ratio <= 0) return '—';
+    if (ratio >= 10) return ratio.toStringAsFixed(0);
+    if (ratio >= 1) return ratio.toStringAsFixed(1);
+    return ratio.toStringAsFixed(2);
+  }
+}
+
+class _MixCard extends StatelessWidget {
+  final AppState state;
+
+  const _MixCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final config = state.config;
+    final entries = config.mix;
+    final totalWeight =
+        entries.fold<double>(0, (sum, entry) => sum + entry.weight);
+    final available = [
+      for (final model in state.models)
+        if (!entries.any((entry) => entry.modelId == model.id)) model,
+    ];
+
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SectionHeader(
+                  title: '模型混搭',
+                  subtitle: config.mixMode.hint,
+                ),
+              ),
+              SegmentedButton<MixMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: MixMode.budgetShare,
+                    label: Text('预算'),
+                  ),
+                  ButtonSegment(
+                    value: MixMode.usageShare,
+                    label: Text('用量'),
+                  ),
+                ],
+                selected: {config.mixMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    state.setMixMode(selection.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (entries.isEmpty)
+            const EmptyHint(message: '还没有选择模型，先加一个吧')
+          else
+            for (final entry in entries) ...[
+              _MixRow(
+                state: state,
+                entry: entry,
+                totalWeight: totalWeight,
+              ),
+              const SizedBox(height: 12),
+            ],
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: available.isEmpty
+                      ? null
+                      : () => _showModelPicker(context, available),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('添加模型'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                ),
+              ),
+              if (totalWeight > 0 && (totalWeight - 1).abs() > 0.01) ...[
+                const SizedBox(width: 10),
+                Pill(
+                  text: '权重合计 ${formatPercent(totalWeight, decimals: 0)}',
+                  color: scheme.secondary,
+                  icon: Icons.info_outline_rounded,
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showModelPicker(BuildContext context, List<ModelSpec> available) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('添加到混搭'),
+        contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        content: SizedBox(
+          width: 380,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: available.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 6),
+            itemBuilder: (context, index) {
+              final model = available[index];
+              final color = AppColors.modelColor(
+                model.colorIndex,
+                Theme.of(dialogContext).brightness,
+              );
+              return ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: Container(
+                  width: 10,
+                  height: 10,
+                  decoration:
+                      BoxDecoration(color: color, shape: BoxShape.circle),
+                ),
+                title: Text(
+                  model.name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(model.vendor),
+                trailing: const Icon(Icons.add_circle_outline_rounded),
+                onTap: () {
+                  state.addMixModel(model.id);
+                  Navigator.of(dialogContext).pop();
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MixRow extends StatelessWidget {
+  final AppState state;
+  final MixEntry entry;
+  final double totalWeight;
+
+  const _MixRow({
+    required this.state,
+    required this.entry,
+    required this.totalWeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final model = state.modelById(entry.modelId);
+    if (model == null) return const SizedBox.shrink();
+    final color = AppColors.modelColor(
+      model.colorIndex,
+      Theme.of(context).brightness,
+    );
+    final normalized = totalWeight > 0 ? entry.weight / totalWeight : 0.0;
+    final label = state.config.mixMode == MixMode.budgetShare ? '预算' : '用量';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  model.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+              Pill(
+                text: '$label ${formatPercent(normalized, decimals: 0)}',
+                color: color,
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: state.config.mix.length <= 1
+                    ? null
+                    : () => state.removeMixModel(model.id),
+                icon: const Icon(Icons.close_rounded, size: 16),
+                visualDensity: VisualDensity.compact,
+                tooltip: '移出混搭',
+              ),
+            ],
+          ),
+          Slider(
+            value: entry.weight.clamp(0.0, 1.0),
+            max: 1,
+            onChanged: (value) => state.setMixWeight(model.id, value),
+          ),
+          Row(
+            children: [
+              Text(
+                '权重 ${(entry.weight * 100).round()}%',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurface.withValues(alpha: 0.4),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '实际份额 ${formatPercent(normalized, decimals: 0)}',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurface.withValues(alpha: 0.4),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TipCard extends StatelessWidget {
+  final AppState state;
+
+  const _TipCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GlassCard(
+      padding: const EdgeInsets.all(18),
+      fill: scheme.primary.withValues(alpha: 0.06),
+      borderColor: scheme.primary.withValues(alpha: 0.16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lightbulb_outline_rounded, size: 18, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '倍率的本质是有效单价之比：把缓存命中率、输入输出比例和峰时占比代入后，'
+              'GLM 2× 表示同样的钱只能买到 DeepSeek 一半的 token。混搭时按你选择的份额分配预算或用量。',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 11.5,
+                    height: 1.55,
+                    color: scheme.onSurface.withValues(alpha: 0.62),
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

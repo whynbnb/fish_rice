@@ -1,0 +1,142 @@
+enum Currency {
+  cny,
+  usd;
+
+  String get symbol => this == Currency.cny ? '¥' : r'$';
+
+  String get code => this == Currency.cny ? 'CNY' : 'USD';
+
+  String get label => this == Currency.cny ? '人民币' : '美元';
+
+  static Currency fromName(String? name) {
+    return Currency.values.firstWhere(
+      (c) => c.name == name,
+      orElse: () => Currency.usd,
+    );
+  }
+}
+
+/// 每 100 万 tokens 的价格。
+class TokenPricing {
+  final double cacheInput;
+  final double input;
+  final double output;
+
+  const TokenPricing({
+    required this.cacheInput,
+    required this.input,
+    required this.output,
+  });
+
+  static const zero =
+      TokenPricing(cacheInput: 0, input: 0, output: 0);
+
+  TokenPricing times(double factor) => TokenPricing(
+        cacheInput: cacheInput * factor,
+        input: input * factor,
+        output: output * factor,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'cacheInput': cacheInput,
+        'input': input,
+        'output': output,
+      };
+
+  factory TokenPricing.fromJson(Map<String, dynamic> json) => TokenPricing(
+        cacheInput: _asDouble(json['cacheInput']),
+        input: _asDouble(json['input']),
+        output: _asDouble(json['output']),
+      );
+
+  bool get isZero => cacheInput == 0 && input == 0 && output == 0;
+}
+
+class ModelSpec {
+  final String id;
+  final String name;
+  final String vendor;
+  final TokenPricing cny;
+  final TokenPricing usd;
+
+  /// 峰时价格倍数，例如 2 表示峰时是平时两倍。
+  final double peakMultiplier;
+  final String note;
+  final int colorIndex;
+  final bool builtIn;
+
+  const ModelSpec({
+    required this.id,
+    required this.name,
+    required this.vendor,
+    required this.cny,
+    required this.usd,
+    this.peakMultiplier = 2,
+    this.note = '',
+    this.colorIndex = 0,
+    this.builtIn = false,
+  });
+
+  TokenPricing pricingFor(Currency currency) =>
+      currency == Currency.cny ? cny : usd;
+
+  TokenPricing pricingWithPeak(Currency currency, double peakShare) {
+    final pricing = pricingFor(currency);
+    final factor = 1 + (peakMultiplier - 1) * peakShare;
+    return pricing.times(factor);
+  }
+
+  ModelSpec copyWith({
+    String? id,
+    String? name,
+    String? vendor,
+    TokenPricing? cny,
+    TokenPricing? usd,
+    double? peakMultiplier,
+    String? note,
+    int? colorIndex,
+    bool? builtIn,
+  }) =>
+      ModelSpec(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        vendor: vendor ?? this.vendor,
+        cny: cny ?? this.cny,
+        usd: usd ?? this.usd,
+        peakMultiplier: peakMultiplier ?? this.peakMultiplier,
+        note: note ?? this.note,
+        colorIndex: colorIndex ?? this.colorIndex,
+        builtIn: builtIn ?? this.builtIn,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'vendor': vendor,
+        'cny': cny.toJson(),
+        'usd': usd.toJson(),
+        'peakMultiplier': peakMultiplier,
+        'note': note,
+        'colorIndex': colorIndex,
+        'builtIn': builtIn,
+      };
+
+  factory ModelSpec.fromJson(Map<String, dynamic> json) => ModelSpec(
+        id: (json['id'] ?? '').toString(),
+        name: (json['name'] ?? '未命名模型').toString(),
+        vendor: (json['vendor'] ?? '').toString(),
+        cny: TokenPricing.fromJson(
+            (json['cny'] as Map?)?.cast<String, dynamic>() ?? const {}),
+        usd: TokenPricing.fromJson(
+            (json['usd'] as Map?)?.cast<String, dynamic>() ?? const {}),
+        peakMultiplier: _asDouble(json['peakMultiplier'], fallback: 2),
+        note: (json['note'] ?? '').toString(),
+        colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
+        builtIn: json['builtIn'] == true,
+      );
+}
+
+double _asDouble(Object? value, {double fallback = 0}) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(value?.toString() ?? '') ?? fallback;
+}
