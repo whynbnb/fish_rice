@@ -29,10 +29,22 @@ class PlanConfig {
   /// 没有模型专属额度时使用的月度额度，美元。
   final double allowance;
 
+  /// 每天使用多少任务；为 0 时不做用量节奏模拟。
+  final double dailyTasks;
+
+  /// 每天分成几个 5 小时窗口使用。
+  final int dailyWindows;
+
+  /// 撞限后是否用按量付费继续。
+  final bool overflowToPayg;
+
   const PlanConfig({
     this.tier = PlanTier.go,
     this.price = 10,
     this.allowance = 60,
+    this.dailyTasks = 0,
+    this.dailyWindows = 1,
+    this.overflowToPayg = true,
   });
 
   static const go = PlanConfig(tier: PlanTier.go, price: 10, allowance: 60);
@@ -50,17 +62,29 @@ class PlanConfig {
   /// 额度 ÷ 月费，例如 6 表示花 $10 得到 $60 的按量价值。
   double get valueMultiplier => price <= 0 ? 0 : allowance / price;
 
-  PlanConfig copyWith({PlanTier? tier, double? price, double? allowance}) =>
-      PlanConfig(
-        tier: tier ?? this.tier,
-        price: price ?? this.price,
-        allowance: allowance ?? this.allowance,
-      );
+  PlanConfig copyWith({
+    PlanTier? tier,
+    double? price,
+    double? allowance,
+    double? dailyTasks,
+    int? dailyWindows,
+    bool? overflowToPayg,
+  }) => PlanConfig(
+    tier: tier ?? this.tier,
+    price: price ?? this.price,
+    allowance: allowance ?? this.allowance,
+    dailyTasks: dailyTasks ?? this.dailyTasks,
+    dailyWindows: dailyWindows ?? this.dailyWindows,
+    overflowToPayg: overflowToPayg ?? this.overflowToPayg,
+  );
 
   Map<String, dynamic> toJson() => {
     'tier': tier.name,
     'price': price,
     'allowance': allowance,
+    'dailyTasks': dailyTasks,
+    'dailyWindows': dailyWindows,
+    'overflowToPayg': overflowToPayg,
   };
 
   factory PlanConfig.fromJson(Map<String, dynamic> json) => PlanConfig(
@@ -70,6 +94,9 @@ class PlanConfig {
     ),
     price: _asDouble(json['price'], 10).clamp(0, 1e6),
     allowance: _asDouble(json['allowance'], 60).clamp(0, 1e6),
+    dailyTasks: _asDouble(json['dailyTasks'], 0).clamp(0, 1e6),
+    dailyWindows: ((json['dailyWindows'] as num?)?.toInt() ?? 1).clamp(1, 24),
+    overflowToPayg: json['overflowToPayg'] != false,
   );
 }
 

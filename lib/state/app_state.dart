@@ -139,6 +139,21 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setPlanDailyTasks(double value) {
+    planConfig = planConfig.copyWith(dailyTasks: value < 0 ? 0 : value);
+    _changed();
+  }
+
+  void setPlanDailyWindows(double value) {
+    planConfig = planConfig.copyWith(dailyWindows: value.round().clamp(1, 24));
+    _changed();
+  }
+
+  void setPlanOverflowToPayg(bool value) {
+    planConfig = planConfig.copyWith(overflowToPayg: value);
+    _changed();
+  }
+
   void setBudget(double value) {
     config = config.copyWith(budget: value < 0 ? 0 : value);
     _changed();

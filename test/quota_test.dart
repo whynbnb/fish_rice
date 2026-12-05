@@ -89,4 +89,78 @@ void main() {
     expect(spec.goAllowance, 100);
     expect(spec.goPlusAllowance, 200);
   });
+
+  test('每天用量会识别 5 小时窗口为瓶颈并计算超额', () {
+    final quota = computeQuota(
+      model: model,
+      config: config(),
+      plan: PlanConfig.go,
+    );
+    final simulation = simulateUsage(
+      quota,
+      PlanConfig.go.copyWith(dailyTasks: 10000, dailyWindows: 1),
+    );
+
+    expect(simulation.dailySpend, closeTo(14, 1e-9));
+    expect(simulation.fiveHourLimitPerDay, closeTo(12, 1e-9));
+    expect(simulation.bottleneck, '5 小时');
+    // 月度额度 60 摊到 30 天只有 2/天，超出 12/天。
+    expect(simulation.coveredDailySpend, closeTo(2, 1e-9));
+    expect(simulation.overflowDailySpend, closeTo(12, 1e-9));
+    expect(simulation.monthlyCostWithOverflow, closeTo(370, 1e-9));
+    expect(simulation.paygCost, closeTo(420, 1e-9));
+    expect(simulation.savings, closeTo(50, 1e-9));
+  });
+
+  test('分散到多个窗口后会先撞每周上限', () {
+    final quota = computeQuota(
+      model: model,
+      config: config(),
+      plan: PlanConfig.go,
+    );
+    final simulation = simulateUsage(
+      quota,
+      PlanConfig.go.copyWith(dailyTasks: 10000, dailyWindows: 2),
+    );
+
+    expect(simulation.bottleneck, '每周');
+    expect(simulation.weeklyLimitPerDay, closeTo(30 / 7, 1e-9));
+    expect(simulation.coveredDailySpend, closeTo(2, 1e-9));
+    expect(simulation.overflowDailySpend, closeTo(12, 1e-9));
+  });
+
+  test('用量低于额度时不撞限', () {
+    final quota = computeQuota(
+      model: model,
+      config: config(),
+      plan: PlanConfig.go,
+    );
+    final simulation = simulateUsage(
+      quota,
+      PlanConfig.go.copyWith(dailyTasks: 10, dailyWindows: 1),
+    );
+
+    expect(simulation.bottleneck, '未撞限');
+    expect(simulation.overflowDailySpend, 0);
+    expect(simulation.sustainableTasksPerDay, closeTo(10, 1e-9));
+  });
+
+  test('关闭超额付费后不再计入按量花费', () {
+    final quota = computeQuota(
+      model: model,
+      config: config(),
+      plan: PlanConfig.go,
+    );
+    final simulation = simulateUsage(
+      quota,
+      PlanConfig.go.copyWith(
+        dailyTasks: 10000,
+        dailyWindows: 1,
+        overflowToPayg: false,
+      ),
+    );
+
+    expect(simulation.monthlyCostWithOverflow, 10);
+    expect(simulation.savings, greaterThan(0));
+  });
 }

@@ -41,6 +41,7 @@ class _QuotaCardState extends State<QuotaCard> {
     final plan = state.planConfig;
     final perTask = state.config.calcMode == CalcMode.perTask;
     final quota = computeQuota(model: model, config: state.config, plan: plan);
+    final simulation = simulateUsage(quota, plan);
     final allowance = quota.allowance;
     final unit = quota.unit;
     final valueMultiplier = quota.valueMultiplier;
@@ -174,6 +175,132 @@ class _QuotaCardState extends State<QuotaCard> {
               perTask: perTask,
             ),
             if (index != windows.length - 1) const SizedBox(height: 10),
+          ],
+          const SizedBox(height: 16),
+          Divider(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                '用量节奏',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface.withValues(alpha: 0.7),
+                ),
+              ),
+              const InfoHint(
+                message: '按每天匀速使用估算：先看 5 小时窗口、再看每周和每月额度；超出部分可按量付费或停在额度内。',
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TokenField(
+                  label: '每天任务数',
+                  value: plan.dailyTasks,
+                  suffix: '个/天',
+                  icon: Icons.today_outlined,
+                  onChanged: state.setPlanDailyTasks,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TokenField(
+                  label: '每天 5 小时窗口',
+                  value: plan.dailyWindows.toDouble(),
+                  suffix: '个',
+                  icon: Icons.schedule_rounded,
+                  onChanged: state.setPlanDailyWindows,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '撞限后按量付费',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
+              Switch(
+                value: plan.overflowToPayg,
+                onChanged: state.setPlanOverflowToPayg,
+              ),
+            ],
+          ),
+          if (plan.dailyTasks > 0) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _QuotaStat(
+                    label: '每天花费',
+                    value: formatMoney(simulation.dailySpend, Currency.usd),
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuotaStat(
+                    label: '可持续任务 / 天',
+                    value: formatTokens(simulation.sustainableTasksPerDay),
+                    color: AppColors.aqua,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _QuotaStat(
+                    label: '先撞窗口',
+                    value: simulation.bottleneck,
+                    color: simulation.hitsLimit
+                        ? scheme.error
+                        : scheme.secondary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              simulation.hitsLimit
+                  ? '每天超出 ${formatMoney(simulation.overflowDailySpend, Currency.usd)}'
+                        '，30 天约超出 ${formatMoney(simulation.overflowDailySpend * 30, Currency.usd)}。'
+                  : '按当前节奏 30 天不会撞限。',
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.45,
+                color: simulation.hitsLimit
+                    ? scheme.error
+                    : scheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '30 天按量 ${formatMoney(simulation.paygCost, Currency.usd)} · '
+              '${plan.overflowToPayg ? 'Go + 超额' : 'Go'} '
+              '${formatMoney(simulation.monthlyCostWithOverflow, Currency.usd)} · '
+              '节省 ${formatMoney(simulation.savings, Currency.usd)}',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface.withValues(alpha: 0.62),
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(
+              '填写每天任务数后模拟是否会撞限；0 表示关闭。',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.42),
+              ),
+            ),
           ],
           const SizedBox(height: 14),
           Container(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../models/model_spec.dart';
 import '../models/plan_config.dart';
 import '../models/planner_config.dart';
@@ -91,5 +93,114 @@ QuotaEstimate computeQuota({
       window('每周', PlanConfig.weeklyShare),
       window('每月', PlanConfig.monthlyShare),
     ],
+  );
+}
+
+/// 按每天匀速使用时，Go 的 5 小时 / 每周 / 每月窗口与超额成本估算。
+class UsageSimulation {
+  final double dailyTasks;
+  final int dailyWindows;
+  final double dailySpend;
+  final double fiveHourLimitPerDay;
+  final double weeklyLimitPerDay;
+  final double monthlyLimitPerDay;
+  final double coveredDailySpend;
+  final double overflowDailySpend;
+  final double sustainableTasksPerDay;
+
+  /// 最先撞到的窗口：5 小时 / 每周 / 每月 / 未撞限。
+  final String bottleneck;
+  final double daysUntilCap;
+  final double monthlyRequiredSpend;
+  final double monthlyCostWithOverflow;
+  final double paygCost;
+  final double savings;
+  final double effectiveCostPerTask;
+
+  const UsageSimulation({
+    required this.dailyTasks,
+    required this.dailyWindows,
+    required this.dailySpend,
+    required this.fiveHourLimitPerDay,
+    required this.weeklyLimitPerDay,
+    required this.monthlyLimitPerDay,
+    required this.coveredDailySpend,
+    required this.overflowDailySpend,
+    required this.sustainableTasksPerDay,
+    required this.bottleneck,
+    required this.daysUntilCap,
+    required this.monthlyRequiredSpend,
+    required this.monthlyCostWithOverflow,
+    required this.paygCost,
+    required this.savings,
+    required this.effectiveCostPerTask,
+  });
+
+  bool get hitsLimit => overflowDailySpend > 0;
+}
+
+UsageSimulation simulateUsage(QuotaEstimate quota, PlanConfig plan) {
+  final dailyTasks = math.max(0.0, plan.dailyTasks);
+  final windows = plan.dailyWindows.clamp(1, 24);
+  final unitCost = quota.unit.cost;
+  final dailySpend = dailyTasks * unitCost;
+
+  final fiveHourLimitPerDay =
+      quota.allowance * PlanConfig.fiveHourShare * windows;
+  final weeklyLimitPerDay = quota.allowance * PlanConfig.weeklyShare / 7;
+  final monthlyLimitPerDay = quota.allowance * PlanConfig.monthlyShare / 30;
+  final coveredDailySpend = math.min(
+    dailySpend,
+    math.min(
+      fiveHourLimitPerDay,
+      math.min(weeklyLimitPerDay, monthlyLimitPerDay),
+    ),
+  );
+  final overflowDailySpend = math.max(0.0, dailySpend - coveredDailySpend);
+
+  var bottleneck = '未撞限';
+  var daysUntilCap = double.infinity;
+  if (dailySpend > 0) {
+    if (dailySpend > fiveHourLimitPerDay) {
+      bottleneck = '5 小时';
+      daysUntilCap = 1;
+    } else if (dailySpend > weeklyLimitPerDay) {
+      bottleneck = '每周';
+      daysUntilCap = quota.allowance * PlanConfig.weeklyShare / dailySpend;
+    } else if (dailySpend > monthlyLimitPerDay) {
+      bottleneck = '每月';
+      daysUntilCap = quota.allowance * PlanConfig.monthlyShare / dailySpend;
+    }
+  }
+
+  final monthlyRequiredSpend = dailySpend * 30;
+  final overflowSpend = plan.overflowToPayg ? overflowDailySpend * 30 : 0.0;
+  final monthlyCostWithOverflow = plan.price + overflowSpend;
+  final paygCost = monthlyRequiredSpend;
+  final savings = paygCost - monthlyCostWithOverflow;
+  final effectiveCostPerTask = dailyTasks <= 0
+      ? 0.0
+      : monthlyCostWithOverflow / (dailyTasks * 30);
+  final sustainableTasksPerDay = unitCost <= 0
+      ? 0.0
+      : coveredDailySpend / unitCost;
+
+  return UsageSimulation(
+    dailyTasks: dailyTasks,
+    dailyWindows: windows,
+    dailySpend: dailySpend,
+    fiveHourLimitPerDay: fiveHourLimitPerDay,
+    weeklyLimitPerDay: weeklyLimitPerDay,
+    monthlyLimitPerDay: monthlyLimitPerDay,
+    coveredDailySpend: coveredDailySpend,
+    overflowDailySpend: overflowDailySpend,
+    sustainableTasksPerDay: sustainableTasksPerDay,
+    bottleneck: bottleneck,
+    daysUntilCap: daysUntilCap,
+    monthlyRequiredSpend: monthlyRequiredSpend,
+    monthlyCostWithOverflow: monthlyCostWithOverflow,
+    paygCost: paygCost,
+    savings: savings,
+    effectiveCostPerTask: effectiveCostPerTask,
   );
 }
