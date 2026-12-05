@@ -60,7 +60,8 @@ void main() {
     expect(cny.windows[2].tokens, closeTo(usd.windows[2].tokens, 1e-6));
   });
 
-  test('模型专属额度优先于套餐默认额度', () {    final withAllowance = model.copyWith(
+  test('模型专属额度优先于套餐默认额度', () {
+    final withAllowance = model.copyWith(
       goAllowance: 100,
       goPlusAllowance: 200,
     );
@@ -178,6 +179,7 @@ void main() {
     );
 
     expect(simulation.monthlyCostWithOverflow, 10);
-    expect(simulation.savings, greaterThan(0));
+    expect(simulation.monthlyServedSpend, closeTo(60, 1e-9));
+    expect(simulation.savings, closeTo(50, 1e-9));
   });
 }

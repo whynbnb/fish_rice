@@ -112,12 +112,14 @@ class UsageSimulation {
 
   /// 最先撞到的窗口：5 小时 / 每周 / 每月 / 未撞限。
   final String bottleneck;
-  final double daysUntilCap;
-  final double monthlyRequiredSpend;
-  final double monthlyCostWithOverflow;
+
+  /// 30 天内额度覆盖部分的按量成本。
+  final double monthlyServedSpend;
+
+  /// 30 天内全部用量的按量成本。
   final double paygCost;
+  final double monthlyCostWithOverflow;
   final double savings;
-  final double effectiveCostPerTask;
 
   const UsageSimulation({
     required this.dailyTasks,
@@ -130,12 +132,10 @@ class UsageSimulation {
     required this.overflowDailySpend,
     required this.sustainableTasksPerDay,
     required this.bottleneck,
-    required this.daysUntilCap,
-    required this.monthlyRequiredSpend,
+    required this.monthlyServedSpend,
     required this.monthlyCostWithOverflow,
     required this.paygCost,
     required this.savings,
-    required this.effectiveCostPerTask,
   });
 
   bool get hitsLimit => overflowDailySpend > 0;
@@ -161,28 +161,25 @@ UsageSimulation simulateUsage(QuotaEstimate quota, PlanConfig plan) {
   final overflowDailySpend = math.max(0.0, dailySpend - coveredDailySpend);
 
   var bottleneck = '未撞限';
-  var daysUntilCap = double.infinity;
   if (dailySpend > 0) {
     if (dailySpend > fiveHourLimitPerDay) {
       bottleneck = '5 小时';
-      daysUntilCap = 1;
     } else if (dailySpend > weeklyLimitPerDay) {
       bottleneck = '每周';
-      daysUntilCap = quota.allowance * PlanConfig.weeklyShare / dailySpend;
     } else if (dailySpend > monthlyLimitPerDay) {
       bottleneck = '每月';
-      daysUntilCap = quota.allowance * PlanConfig.monthlyShare / dailySpend;
     }
   }
 
-  final monthlyRequiredSpend = dailySpend * 30;
+  final paygCost = dailySpend * 30;
+  final monthlyServedSpend = coveredDailySpend * 30;
   final overflowSpend = plan.overflowToPayg ? overflowDailySpend * 30 : 0.0;
   final monthlyCostWithOverflow = plan.price + overflowSpend;
-  final paygCost = monthlyRequiredSpend;
-  final savings = paygCost - monthlyCostWithOverflow;
-  final effectiveCostPerTask = dailyTasks <= 0
-      ? 0.0
-      : monthlyCostWithOverflow / (dailyTasks * 30);
+  // 关闭超额付费时，超出额度的任务不会被服务，
+  // 因此只能拿「额度内用量」的按量成本计算节省。
+  final savings =
+      (plan.overflowToPayg ? paygCost : monthlyServedSpend) -
+      monthlyCostWithOverflow;
   final sustainableTasksPerDay = unitCost <= 0
       ? 0.0
       : coveredDailySpend / unitCost;
@@ -198,11 +195,9 @@ UsageSimulation simulateUsage(QuotaEstimate quota, PlanConfig plan) {
     overflowDailySpend: overflowDailySpend,
     sustainableTasksPerDay: sustainableTasksPerDay,
     bottleneck: bottleneck,
-    daysUntilCap: daysUntilCap,
-    monthlyRequiredSpend: monthlyRequiredSpend,
+    monthlyServedSpend: monthlyServedSpend,
     monthlyCostWithOverflow: monthlyCostWithOverflow,
     paygCost: paygCost,
     savings: savings,
-    effectiveCostPerTask: effectiveCostPerTask,
   );
 }

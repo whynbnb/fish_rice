@@ -249,7 +249,7 @@ class _QuotaCardState extends State<QuotaCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _QuotaStat(
-                    label: '可持续任务 / 天',
+                    label: '额度内任务 / 天',
                     value: formatTokens(simulation.sustainableTasksPerDay),
                     color: AppColors.aqua,
                   ),
@@ -280,12 +280,26 @@ class _QuotaCardState extends State<QuotaCard> {
                     : scheme.onSurface.withValues(alpha: 0.45),
               ),
             ),
+            if (!plan.overflowToPayg && simulation.hitsLimit) ...[
+              const SizedBox(height: 3),
+              Text(
+                '已关闭超额付费：超出额度的部分不会被服务，也不计入成本。',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.45,
+                  color: scheme.onSurface.withValues(alpha: 0.42),
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(
-              '30 天按量 ${formatMoney(simulation.paygCost, Currency.usd)} · '
-              '${plan.overflowToPayg ? 'Go + 超额' : 'Go'} '
-              '${formatMoney(simulation.monthlyCostWithOverflow, Currency.usd)} · '
-              '节省 ${formatMoney(simulation.savings, Currency.usd)}',
+              plan.overflowToPayg
+                  ? '30 天按量 ${formatMoney(simulation.paygCost, Currency.usd)} · '
+                        'Go + 超额 ${formatMoney(simulation.monthlyCostWithOverflow, Currency.usd)} · '
+                        '节省 ${formatMoney(simulation.savings, Currency.usd)}'
+                  : '额度内按量 ${formatMoney(simulation.monthlyServedSpend, Currency.usd)} · '
+                        'Go ${formatMoney(simulation.monthlyCostWithOverflow, Currency.usd)} · '
+                        '节省 ${formatMoney(simulation.savings, Currency.usd)}',
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
