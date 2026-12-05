@@ -68,6 +68,20 @@ void main() {
     expect(points.first.contextTokens, closeTo(1000, 1e-9));
   });
 
+  test('压缩后缓存曲线从首轮重新开始', () {
+    final compacted = config().copyWith(
+      compactionEnabled: true,
+      compactionTurn: 3,
+      compactedContextTokens: 500,
+    );
+    final points = taskTurnBreakdown(model, compacted);
+
+    expect(points[1].cacheHitRate, closeTo(0.575, 1e-9));
+    expect(points[2].cacheHitRate, closeTo(0.2, 1e-9));
+    expect(points[3].cacheHitRate, closeTo(0.575, 1e-9));
+    expect(points[4].cacheHitRate, closeTo(0.95, 1e-9));
+  });
+
   test('逐轮缓存配置可序列化', () {
     final copy = PlannerConfig.fromJson(config().toJson());
     expect(copy.cacheCurveEnabled, isTrue);

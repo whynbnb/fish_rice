@@ -225,10 +225,11 @@ _TurnCost _turnCost(
   int turn,
   double context, {
   double compactionCost = 0,
+  int? cacheTurn,
 }) {
   final scale = priceScale(model, config);
   final pricing = model.pricingFor(config.currency, inputTokens: context);
-  final cacheRate = cacheRateForTurn(config, turn);
+  final cacheRate = cacheRateForTurn(config, cacheTurn ?? turn);
   final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
   final extended = config.cacheTtl == CacheTtl.extended;
   final cached = context * cacheRate;
@@ -278,15 +279,26 @@ List<_TurnCost> _turnCosts(ModelSpec model, PlannerConfig config) {
   final compactTurn = config.compactionTurn.clamp(1, count);
   final turns = <_TurnCost>[];
   var context = math.max(1.0, config.inputPerRequest);
+  var cacheTurn = 1;
   for (var turn = 1; turn <= count; turn++) {
     var compaction = 0.0;
     if (config.compactionEnabled && turn == compactTurn) {
       compaction = _compactionCost(model, config, context);
       context = math.max(1.0, config.compactedContextTokens);
+      // 压缩后上下文前缀已经改变，缓存曲线需要从首轮重新爬升。
+      cacheTurn = 1;
     }
     turns.add(
-      _turnCost(model, config, turn, context, compactionCost: compaction),
+      _turnCost(
+        model,
+        config,
+        turn,
+        context,
+        compactionCost: compaction,
+        cacheTurn: cacheTurn,
+      ),
     );
+    cacheTurn++;
     context += growth;
   }
   return turns;
