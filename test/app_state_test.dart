@@ -1,6 +1,7 @@
 import 'package:fish_rice/data/call_profiles.dart';
 import 'package:fish_rice/models/channel.dart';
 import 'package:fish_rice/models/model_spec.dart';
+import 'package:fish_rice/models/plan_config.dart';
 import 'package:fish_rice/models/planner_config.dart';
 import 'package:fish_rice/models/saved_plan.dart';
 import 'package:fish_rice/services/app_store.dart';
@@ -192,6 +193,23 @@ void main() {
     state.setCacheHitRate(0.9);
     expect(state.config.profileId, kCustomProfileId);
     expect(state.config.cacheHitRate, 0.9);
+  });
+
+  test('切换套餐档位保留用量节奏', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setPlanDailyTasks(50);
+    state.setPlanDailyWindows(3);
+    state.setPlanOverflowToPayg(false);
+
+    state.setPlanTier(PlanTier.goPlus);
+
+    expect(state.planConfig.tier, PlanTier.goPlus);
+    expect(state.planConfig.price, 40);
+    expect(state.planConfig.allowance, 180);
+    expect(state.planConfig.dailyTasks, 50);
+    expect(state.planConfig.dailyWindows, 3);
+    expect(state.planConfig.overflowToPayg, isFalse);
   });
 
   test('峰时与谷时占比合计不超过 100%', () async {

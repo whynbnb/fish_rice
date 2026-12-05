@@ -125,9 +125,17 @@ class AppState extends ChangeNotifier {
   void setPlanTier(PlanTier tier) {
     if (tier == planConfig.tier) return;
     final next = switch (tier) {
-      PlanTier.go => PlanConfig.go,
-      PlanTier.goPlus => PlanConfig.goPlus,
-      PlanTier.custom => planConfig.copyWith(tier: PlanTier.custom),
+      PlanTier.go => planConfig.copyWith(
+        tier: tier,
+        price: PlanConfig.go.price,
+        allowance: PlanConfig.go.allowance,
+      ),
+      PlanTier.goPlus => planConfig.copyWith(
+        tier: tier,
+        price: PlanConfig.goPlus.price,
+        allowance: PlanConfig.goPlus.allowance,
+      ),
+      PlanTier.custom => planConfig.copyWith(tier: tier),
     };
     planConfig = next;
     _changed();
