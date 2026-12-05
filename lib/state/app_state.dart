@@ -14,7 +14,11 @@ import '../models/saved_plan.dart';
 import '../services/app_store.dart';
 
 /// 内置模型库的数据版本。升级后会在启动时合并一次新数据。
-const int kCatalogVersion = 5;
+const int kCatalogVersion = 6;
+
+/// v5 曾把 DeepSeek 的谷时倍率误写成 0.5×（峰时 2×，实际变成 4 倍差）。
+/// 升级到 v6 时只修正这两个内置模型的旧值，用户改过的其他倍率保持不动。
+const Set<String> _v5BadOffPeakIds = {'deepseek-v4.1-flash', 'deepseek-v4-pro'};
 
 class AppState extends ChangeNotifier {
   AppState(this._store);
@@ -162,7 +166,7 @@ class AppState extends ChangeNotifier {
       }
     }
     if (catalogVersion < kCatalogVersion) {
-      _mergeCatalog();
+      _mergeCatalog(fromVersion: catalogVersion);
     }
     final knownIds = {for (final model in models) model.id};
     config = config.copyWith(
@@ -706,7 +710,7 @@ class AppState extends ChangeNotifier {
   /// 名称、基础价格与长上下文阶梯跟随最新数据；
   /// 用户可编辑的倍率、隐藏、渠道、套餐额度、上下文窗口和备注保留。
   /// 人民币价统一按当前汇率规则换算，避免升级后回落到快照里的 6.7 锚点。
-  void _mergeCatalog() {
+  void _mergeCatalog({required int fromVersion}) {
     final previous = {for (final model in models) model.id: model};
     final merged = <ModelSpec>[];
     for (final preset in kDefaultModels) {
@@ -716,6 +720,11 @@ class AppState extends ChangeNotifier {
         merged.add(base);
         continue;
       }
+      // v5 写入的 0.5× 是错误默认值，升级时回到基准价 1×。
+      final resetBadOffPeak =
+          fromVersion == 5 &&
+          _v5BadOffPeakIds.contains(preset.id) &&
+          old.offPeakMultiplier == 0.5;
       merged.add(
         ModelSpec(
           id: base.id,
@@ -727,7 +736,7 @@ class AppState extends ChangeNotifier {
           peakMultiplier: base.peakMultiplier,
           // 旧数据默认谷时倍数为 1；如果用户没有改过，就让新快照的
           // 谷时价格生效，改过的值继续保留。
-          offPeakMultiplier: old.offPeakMultiplier == 1
+          offPeakMultiplier: resetBadOffPeak || old.offPeakMultiplier == 1
               ? base.offPeakMultiplier
               : old.offPeakMultiplier,
           priceMultiplier: old.priceMultiplier,

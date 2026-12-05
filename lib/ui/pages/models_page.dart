@@ -486,7 +486,8 @@ class _ModelCard extends StatelessWidget {
                       color: scheme.onSurface,
                       outlined: true,
                     ),
-                    if (model.offPeakMultiplier != 1)
+                    if (model.offPeakMultiplier != 1 ||
+                        model.peakMultiplier != 1)
                       Pill(
                         text: '谷时 ${formatMultiplier(model.offPeakMultiplier)}',
                         color: scheme.primary,

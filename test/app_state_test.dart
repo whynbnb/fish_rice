@@ -74,8 +74,8 @@ void main() {
     expect(state.modelById('glm-5.3')!.peakMultiplier, 1);
     expect(state.modelById('gemini-4-argon')!.peakMultiplier, 1);
     expect(state.modelById('deepseek-v4.1-flash')!.peakMultiplier, 2);
-    expect(state.modelById('deepseek-v4.1-flash')!.offPeakMultiplier, 0.5);
-    expect(state.modelById('deepseek-v4-pro')!.offPeakMultiplier, 0.5);
+    expect(state.modelById('deepseek-v4.1-flash')!.offPeakMultiplier, 1);
+    expect(state.modelById('deepseek-v4-pro')!.offPeakMultiplier, 1);
     expect(state.modelById('glm-5.3')!.offPeakMultiplier, 1);
     expect(state.modelById('gemini-4-argon')!.usd.input, 4);
     expect(state.modelById('glm-5.4')!.note, contains('2026-12-03'));
@@ -186,12 +186,16 @@ void main() {
     expect(identical(state.scenarioPlans, scenarios), isFalse);
   });
 
-  test('模型库升级应用新谷时价格并保留自定义', () async {
+  test('模型库升级修正 v5 的错误谷时倍率并保留自定义', () async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.open();
     final state = AppState(store)..load();
+    // 模拟 v5 本地数据：DeepSeek 被写成 0.5×，用户自定义的 GLM 保持不变。
     state.saveModel(
-      state.modelById(kBaseModelId)!.copyWith(offPeakMultiplier: 1),
+      state.modelById(kBaseModelId)!.copyWith(offPeakMultiplier: 0.5),
+    );
+    state.saveModel(
+      state.modelById('deepseek-v4-pro')!.copyWith(offPeakMultiplier: 0.5),
     );
     state.saveModel(
       state.modelById('glm-5.3')!.copyWith(offPeakMultiplier: 0.8),
@@ -199,12 +203,13 @@ void main() {
     await state.flushPersistence();
 
     final raw = store.decode(store.read())!;
-    raw.remove('catalogVersion');
+    raw['catalogVersion'] = 5;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('fish_rice.data.v2', store.encode(raw));
 
     final next = AppState(await AppStore.open())..load();
-    expect(next.modelById(kBaseModelId)!.offPeakMultiplier, 0.5);
+    expect(next.modelById(kBaseModelId)!.offPeakMultiplier, 1);
+    expect(next.modelById('deepseek-v4-pro')!.offPeakMultiplier, 1);
     expect(next.modelById('glm-5.3')!.offPeakMultiplier, 0.8);
   });
 
