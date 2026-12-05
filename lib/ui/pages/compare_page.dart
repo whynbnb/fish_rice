@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/inputs.dart';
+import 'sensitivity_card.dart';
 
 class ComparePage extends StatelessWidget {
   final AppState state;
@@ -94,6 +95,8 @@ class ComparePage extends StatelessWidget {
               _PriceTable(entries: entries, config: config),
               const SizedBox(height: 16),
               _ReverseCard(state: state),
+              const SizedBox(height: 16),
+              SensitivityCard(state: state),
             ],
           ),
         ),
