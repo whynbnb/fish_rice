@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/inputs.dart';
 import 'sensitivity_card.dart';
+import 'crossover_card.dart';
 
 class ComparePage extends StatelessWidget {
   final AppState state;
@@ -97,6 +98,8 @@ class ComparePage extends StatelessWidget {
               _ReverseCard(state: state),
               const SizedBox(height: 16),
               SensitivityCard(state: state),
+              const SizedBox(height: 16),
+              CrossoverCard(state: state),
             ],
           ),
         ),
