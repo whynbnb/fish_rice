@@ -87,8 +87,7 @@ void main() {
     final crossover = inputCrossover(a, b, config(output: 1000));
     expect(crossover.hasCross, isTrue);
     expect(crossover.aCheaperBelow, isFalse);
-    expect(crossover.firstCrossover, greaterThan(100000));
-    expect(crossover.firstCrossover, lessThanOrEqualTo(200000));
+    expect(crossover.firstCrossover, closeTo(200000, 1e-9));
   });
 
   test('输入长度范围内没有交叉时保持同一赢家', () {

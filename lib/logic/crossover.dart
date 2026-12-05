@@ -85,9 +85,21 @@ InputCrossover inputCrossover(
   PlannerConfig config, {
   List<double>? inputs,
 }) {
-  final samples =
-      inputs ??
-      const [10000, 25000, 50000, 100000, 200000, 272000, 500000, 1000000];
+  final thresholds = <double>[
+    if (a.longContextTier != null) a.longContextTier!.threshold,
+    if (b.longContextTier != null) b.longContextTier!.threshold,
+  ];
+  final sampleSet = <double>{
+    ...(inputs ??
+        const [10000, 25000, 50000, 100000, 200000, 272000, 500000, 1000000]),
+    // 在阶梯阈值两侧各加一个采样点，才能准确识别跳变位置。
+    for (final threshold in thresholds) ...[
+      threshold - 1,
+      threshold,
+      threshold + 1,
+    ],
+  }..removeWhere((value) => value <= 0);
+  final samples = sampleSet.toList()..sort();
   final points = [
     for (final input in samples)
       InputCrossoverPoint(
@@ -101,6 +113,22 @@ InputCrossover inputCrossover(
     final previous = points[i - 1];
     final current = points[i];
     if (previous.aCheaper == current.aCheaper) continue;
+
+    // 如果反转发生在长上下文阈值两侧，直接报告阈值，避免在阶跃函数上
+    // 用线性插值算出错误的「约 150K」。
+    double? thresholdCross;
+    for (final threshold in thresholds) {
+      if (previous.inputTokens < threshold &&
+          current.inputTokens >= threshold) {
+        thresholdCross = threshold;
+        break;
+      }
+    }
+    if (thresholdCross != null) {
+      crossover = thresholdCross;
+      break;
+    }
+
     final d0 = (previous.aCost - previous.bCost).abs();
     final d1 = (current.aCost - current.bCost).abs();
     final fraction = d0 + d1 <= 0 ? 0.5 : d0 / (d0 + d1);
