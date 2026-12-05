@@ -24,6 +24,42 @@ double? parseCompactNumber(String raw) {
   return value == null ? null : value * multiplier;
 }
 
+/// 解析倍率输入，支持小数、整数和分数：
+/// `0.8`、`2`、`3/4`、`1 1/2` 都会换算成一个小数。
+double? parseMultiplier(String raw) {
+  final s = raw
+      .trim()
+      .replaceAll('×', '')
+      .replaceAll('x', '')
+      .replaceAll('X', '')
+      .replaceAll('／', '/');
+  if (s.isEmpty) return null;
+
+  final mixed = RegExp(r'^([+-]?\d+)\s+(\d+)\s*/\s*(\d+)$').firstMatch(s);
+  if (mixed != null) {
+    final whole = double.parse(mixed.group(1)!);
+    final numerator = double.parse(mixed.group(2)!);
+    final denominator = double.parse(mixed.group(3)!);
+    if (denominator == 0) return null;
+    return whole < 0
+        ? whole - numerator / denominator
+        : whole + numerator / denominator;
+  }
+
+  if (s.contains('/')) {
+    final parts = s.split('/');
+    if (parts.length != 2) return null;
+    final numerator = parseCompactNumber(parts[0]);
+    final denominator = parseCompactNumber(parts[1]);
+    if (numerator == null || denominator == null || denominator == 0) {
+      return null;
+    }
+    return numerator / denominator;
+  }
+
+  return parseCompactNumber(s);
+}
+
 String compactInput(double value) {
   if (value == value.roundToDouble()) return value.round().toString();
   return value.toString();

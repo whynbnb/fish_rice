@@ -501,15 +501,10 @@ class _ModelCard extends StatelessWidget {
                         color: scheme.primary,
                         outlined: true,
                       ),
-                    if (model.discount != 1)
-                      Pill(
-                        text: '折扣 ${formatMultiplier(model.discount)}',
-                        color: AppColors.aqua,
-                      ),
                     if (model.priceMultiplier != 1)
                       Pill(
                         text:
-                            '倍数 ${formatMultiplier(model.priceMultiplier)}',
+                            '倍率 ${formatMultiplier(model.priceMultiplier)}',
                         color: scheme.secondary,
                       ),
                   ],
@@ -650,7 +645,6 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _usdOutput;
   late final TextEditingController _peak;
   late final TextEditingController _offPeak;
-  late final TextEditingController _discount;
   late final TextEditingController _multiplier;
   late final TextEditingController _factor;
   late String _channelId;
@@ -676,16 +670,13 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         ? model!.channelId
         : kDefaultChannelId;
     _peak = TextEditingController(
-      text: _fmt(model?.peakMultiplier ?? 2),
+      text: _fmtMultiplier(model?.peakMultiplier ?? 2),
     );
     _offPeak = TextEditingController(
-      text: _fmt(model?.offPeakMultiplier ?? 1),
-    );
-    _discount = TextEditingController(
-      text: _fmt(model?.discount ?? 1),
+      text: _fmtMultiplier(model?.offPeakMultiplier ?? 1),
     );
     _multiplier = TextEditingController(
-      text: _fmt(model?.priceMultiplier ?? 1),
+      text: _fmtMultiplier(model?.priceMultiplier ?? 1),
     );
     _factor = TextEditingController(text: '2');
   }
@@ -695,9 +686,21 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     return value.toString();
   }
 
+  String _fmtMultiplier(double value) {
+    final text = value.toStringAsFixed(4);
+    return text
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
   double _parse(TextEditingController controller) {
     final value = parseCompactNumber(controller.text) ?? 0;
     return value < 0 ? 0 : value;
+  }
+
+  double _parseMultiplier(TextEditingController controller) {
+    final value = parseMultiplier(controller.text) ?? 1;
+    return value.clamp(0.01, 100.0);
   }
 
   @override
@@ -716,7 +719,6 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _usdOutput,
       _peak,
       _offPeak,
-      _discount,
       _multiplier,
       _factor,
     ]) {
@@ -805,16 +807,31 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Expanded(child: _priceField(_discount, '折扣')),
-                        const SizedBox(width: 6),
                         Expanded(
-                          child: _priceField(_multiplier, '倍数'),
+                          child: _priceField(
+                            _multiplier,
+                            '倍率',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
                         ),
                         const SizedBox(width: 6),
-                        Expanded(child: _priceField(_peak, '峰时倍数')),
+                        Expanded(
+                          child: _priceField(
+                            _peak,
+                            '峰时倍数',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
-                          child: _priceField(_offPeak, '谷时倍数'),
+                          child: _priceField(
+                            _offPeak,
+                            '谷时倍数',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
                         ),
                       ],
                     ),
@@ -839,7 +856,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                               decimal: true,
                             ),
                             decoration: const InputDecoration(
-                              labelText: '倍率',
+                              labelText: '价格倍数',
                               suffixText: '×',
                               isDense: true,
                               contentPadding: EdgeInsets.symmetric(
@@ -963,12 +980,20 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     );
   }
 
-  Widget _priceField(TextEditingController controller, String label) {
+  Widget _priceField(
+    TextEditingController controller,
+    String label, {
+    String? suffix,
+    bool allowFraction = false,
+  }) {
     return TextField(
       controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: allowFraction
+          ? TextInputType.text
+          : const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: label,
+        suffixText: suffix,
         isDense: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
@@ -1037,7 +1062,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       );
       return;
     }
-    final peak = parseCompactNumber(_peak.text) ?? 2;
+    final peak = parseMultiplier(_peak.text) ?? 2;
     final model = ModelSpec(
       id: widget.model?.id ?? widget.state.nextCustomId(),
       name: name,
@@ -1057,11 +1082,8 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       ),
       peakMultiplier: peak < 1 ? 1 : peak,
       offPeakMultiplier:
-          ((parseCompactNumber(_offPeak.text) ?? 1).clamp(0.0, 10.0)),
-      discount:
-          ((parseCompactNumber(_discount.text) ?? 1).clamp(0.0, 1.0)),
-      priceMultiplier:
-          ((parseCompactNumber(_multiplier.text) ?? 1).clamp(0.0, 100.0)),
+          ((parseMultiplier(_offPeak.text) ?? 1).clamp(0.0, 10.0)),
+      priceMultiplier: _parseMultiplier(_multiplier),
       note: _note.text.trim(),
       colorIndex:
           widget.model?.colorIndex ?? widget.state.nextColorIndex(),

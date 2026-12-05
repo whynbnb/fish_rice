@@ -80,14 +80,14 @@ class PlanResult {
   double get tokensPerRequest => totalRequests <= 0 ? 0 : totalTokens / totalRequests;
 }
 
-/// 价格系数：峰谷时段加权后，再应用模型折扣与倍数。
+/// 价格系数：峰谷时段加权后，再应用模型倍率。
 double priceScale(ModelSpec model, PlannerConfig config) {
   final peak = config.peakShare.clamp(0.0, 1.0);
   final offPeak = config.offPeakShare.clamp(0.0, 1.0 - peak);
   final mid = (1 - peak - offPeak).clamp(0.0, 1.0);
   final timeFactor =
       peak * model.peakMultiplier + offPeak * model.offPeakMultiplier + mid;
-  return timeFactor * model.discount * model.priceMultiplier;
+  return timeFactor * model.priceMultiplier;
 }
 
 /// 有效输入单价（把缓存命中率折算进去），单位：币种 / 百万 token。

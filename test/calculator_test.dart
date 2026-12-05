@@ -111,7 +111,7 @@ void main() {
     expect(plan.usages[1].totalTokens, closeTo(plan.totalTokens * 0.3, 1));
   });
 
-  test('折扣与倍数叠加到模型价格', () {
+  test('模型倍率作用到价格', () {
     const model = ModelSpec(
       id: 'discount-test',
       name: 'Discount Test',
@@ -128,7 +128,7 @@ void main() {
     final adjusted = computePlan(
       config: baseConfig(mix: mix),
       models: [
-        model.copyWith(discount: 0.8, priceMultiplier: 1.5),
+        model.copyWith(priceMultiplier: 1.2),
       ],
     );
     expect(

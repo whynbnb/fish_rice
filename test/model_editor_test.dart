@@ -46,7 +46,7 @@ void main() {
     expect(find.text('0.3'), findsOneWidget);
     expect(find.text('1.2'), findsOneWidget);
   });
-  testWidgets('规划器混搭行修改折扣与倍数会写回模型', (tester) async {
+  testWidgets('规划器混搭行用分数设置倍率并写回模型', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = await AppStore.open();
     final state = AppState(store)..load();
@@ -60,18 +60,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final discountField = find.byWidgetPredicate(
+    final multiplierField = find.byWidgetPredicate(
       (widget) =>
-          widget is TextField && widget.decoration?.labelText == '折扣',
+          widget is TextField && widget.decoration?.labelText == '倍率',
     );
     expect(find.text('价格系数'), findsOneWidget);
-    expect(discountField, findsOneWidget);
-    await tester.enterText(discountField, '0.8');
+    expect(multiplierField, findsOneWidget);
+    await tester.enterText(multiplierField, '3/4');
     await tester.pumpAndSettle();
 
-    final model = state.modelById(kBaseModelId)!;
-    expect(model.discount, closeTo(0.8, 1e-9));
-    expect(state.modelById(kBaseModelId)!.discount, closeTo(0.8, 1e-9));
+    expect(state.modelById(kBaseModelId)!.priceMultiplier, closeTo(0.75, 1e-9));
   });
   testWidgets('模型编辑器按汇率换算人民币价格', (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -93,14 +91,14 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.enterText(fields.at(0), '汇率测试模型');
-    await tester.enterText(fields.at(13), '2');
-    await tester.enterText(fields.at(14), '8');
+    await tester.enterText(fields.at(12), '2');
+    await tester.enterText(fields.at(13), '8');
     await tester.ensureVisible(find.text('按汇率换算'));
     await tester.tap(find.text('按汇率换算'));
     await tester.pumpAndSettle();
 
-    final cnyInput = tester.widget<TextField>(fields.at(9)).controller!;
-    final cnyOutput = tester.widget<TextField>(fields.at(10)).controller!;
+    final cnyInput = tester.widget<TextField>(fields.at(8)).controller!;
+    final cnyOutput = tester.widget<TextField>(fields.at(9)).controller!;
     expect(cnyInput.text, '13.4');
     expect(cnyOutput.text, '53.6');
 

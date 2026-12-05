@@ -651,46 +651,34 @@ class _MixRow extends StatelessWidget {
                 ),
               ),
               const InfoHint(
-                message: '这里修改的是当前模型自身的折扣与倍数，会同步到模型库；不会影响其他模型。',
+                message:
+                    '当前模型的价格倍率，支持小数、整数和分数，例如 0.8、2、3/4；会同步到模型库，不影响其他模型。',
               ),
               const Spacer(),
-              if (model.discount != 1)
+              if (model.priceMultiplier != 1)
                 Pill(
-                  text: '折扣 ${formatMultiplier(model.discount)}',
-                  color: AppColors.aqua,
-                ),
-              if (model.priceMultiplier != 1) ...[
-                const SizedBox(width: 6),
-                Pill(
-                  text: '倍数 ${formatMultiplier(model.priceMultiplier)}',
+                  text: '倍率 ${formatMultiplier(model.priceMultiplier)}',
                   color: scheme.secondary,
                 ),
-              ],
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: _FactorField(
-                  label: '折扣',
-                  value: model.discount,
-                  max: 1,
-                  onChanged: (value) =>
-                      state.saveModel(model.copyWith(discount: value)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _FactorField(
-                  label: '倍数',
-                  value: model.priceMultiplier,
-                  max: 100,
-                  onChanged: (value) =>
-                      state.saveModel(model.copyWith(priceMultiplier: value)),
-                ),
-              ),
-            ],
+          SizedBox(
+            width: 210,
+            child: _MultiplierField(
+              label: '倍率',
+              value: model.priceMultiplier,
+              onChanged: (value) =>
+                  state.saveModel(model.copyWith(priceMultiplier: value)),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '支持小数、整数和分数，例如 0.8 / 2 / 3/4',
+            style: TextStyle(
+              fontSize: 10.5,
+              color: scheme.onSurface.withValues(alpha: 0.4),
+            ),
           ),
         ],
       ),
@@ -698,24 +686,22 @@ class _MixRow extends StatelessWidget {
   }
 }
 
-class _FactorField extends StatefulWidget {
+class _MultiplierField extends StatefulWidget {
   final String label;
   final double value;
-  final double max;
   final ValueChanged<double> onChanged;
 
-  const _FactorField({
+  const _MultiplierField({
     required this.label,
     required this.value,
-    required this.max,
     required this.onChanged,
   });
 
   @override
-  State<_FactorField> createState() => _FactorFieldState();
+  State<_MultiplierField> createState() => _MultiplierFieldState();
 }
 
-class _FactorFieldState extends State<_FactorField> {
+class _MultiplierFieldState extends State<_MultiplierField> {
   late final TextEditingController _controller;
   late final FocusNode _focus;
 
@@ -730,7 +716,7 @@ class _FactorFieldState extends State<_FactorField> {
   }
 
   @override
-  void didUpdateWidget(covariant _FactorField oldWidget) {
+  void didUpdateWidget(covariant _MultiplierField oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_focus.hasFocus) _sync();
   }
@@ -743,8 +729,10 @@ class _FactorFieldState extends State<_FactorField> {
   }
 
   String _text(double value) {
-    final text = value.toStringAsFixed(2);
-    return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
+    final text = value.toStringAsFixed(4);
+    return text
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
   }
 
   void _sync() {
@@ -761,16 +749,16 @@ class _FactorFieldState extends State<_FactorField> {
     return TextField(
       controller: _controller,
       focusNode: _focus,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: TextInputType.text,
       decoration: InputDecoration(
         labelText: widget.label,
         suffixText: '×',
         isDense: true,
       ),
       onChanged: (text) {
-        final value = parseCompactNumber(text);
-        if (value != null && value >= 0) {
-          widget.onChanged(value.clamp(0.01, widget.max));
+        final value = parseMultiplier(text);
+        if (value != null && value > 0) {
+          widget.onChanged(value.clamp(0.01, 100.0));
         }
       },
     );

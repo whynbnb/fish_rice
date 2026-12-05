@@ -4,7 +4,7 @@ import '../models/model_spec.dart';
 const String kCatalogSnapshot = '2026-12-05';
 
 /// 模型库数据同步自 opencode.ai/console/go 的 Pricing 视图（2026-12-05）。
-/// 使用每百万 token 的美元原价，折扣忽略；订阅限额不折算成单价。
+/// 使用每百万 token 的美元原价，OpenCode 订阅折扣忽略；订阅限额不折算成单价。
 /// 人民币价格按 DeepSeek 官方价锚定的默认汇率 1 USD = 6.70 CNY 换算，
 /// 可在设置里修改汇率和取整精度后一键重算。
 const List<ModelSpec> kDefaultModels = [

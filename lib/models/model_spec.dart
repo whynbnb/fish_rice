@@ -74,10 +74,7 @@ class ModelSpec {
   /// 谷时价格倍数，例如 0.5 表示谷时半价。
   final double offPeakMultiplier;
 
-  /// 折扣系数：1 为原价，0.8 为八折。
-  final double discount;
-
-  /// 加价倍数：1 为原价，1.2 表示在折扣后再乘 1.2。
+  /// 模型倍率：1 为原价，0.8 表示八折，1.2 表示加价 20%，也支持 3/4 这类分数输入。
   final double priceMultiplier;
   final String note;
   final int colorIndex;
@@ -93,7 +90,6 @@ class ModelSpec {
     required this.usd,
     this.peakMultiplier = 2,
     this.offPeakMultiplier = 1,
-    this.discount = 1,
     this.priceMultiplier = 1,
     this.note = '',
     this.colorIndex = 0,
@@ -119,7 +115,6 @@ class ModelSpec {
     TokenPricing? usd,
     double? peakMultiplier,
     double? offPeakMultiplier,
-    double? discount,
     double? priceMultiplier,
     String? note,
     int? colorIndex,
@@ -136,7 +131,6 @@ class ModelSpec {
         peakMultiplier: peakMultiplier ?? this.peakMultiplier,
         offPeakMultiplier:
             offPeakMultiplier ?? this.offPeakMultiplier,
-        discount: discount ?? this.discount,
         priceMultiplier: priceMultiplier ?? this.priceMultiplier,
         note: note ?? this.note,
         colorIndex: colorIndex ?? this.colorIndex,
@@ -153,7 +147,6 @@ class ModelSpec {
         'usd': usd.toJson(),
         'peakMultiplier': peakMultiplier,
         'offPeakMultiplier': offPeakMultiplier,
-        'discount': discount,
         'priceMultiplier': priceMultiplier,
         'note': note,
         'colorIndex': colorIndex,
@@ -172,8 +165,9 @@ class ModelSpec {
             (json['usd'] as Map?)?.cast<String, dynamic>() ?? const {}),
         peakMultiplier: _asDouble(json['peakMultiplier'], fallback: 2),
         offPeakMultiplier: _asDouble(json['offPeakMultiplier'], fallback: 1),
-        discount: _asDouble(json['discount'], fallback: 1),
-        priceMultiplier: _asDouble(json['priceMultiplier'], fallback: 1),
+        // 旧数据把折扣和倍数分开保存，读取时合并成一个倍率。
+        priceMultiplier: _asDouble(json['priceMultiplier'], fallback: 1) *
+            _asDouble(json['discount'], fallback: 1),
         note: (json['note'] ?? '').toString(),
         colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
         builtIn: json['builtIn'] == true,

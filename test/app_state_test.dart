@@ -66,7 +66,7 @@ void main() {
     final store = await AppStore.open();
     final state = AppState(store)..load();
     state.saveModel(
-      state.modelById('glm-5.3')!.copyWith(discount: 0.8, hidden: true),
+      state.modelById('glm-5.3')!.copyWith(priceMultiplier: 0.8, hidden: true),
     );
     state.addMixModel('glm-5.3');
 
@@ -77,7 +77,7 @@ void main() {
 
     final next = AppState(await AppStore.open())..load();
     expect(next.models.length, 31);
-    expect(next.modelById('glm-5.3')!.discount, 0.8);
+    expect(next.modelById('glm-5.3')!.priceMultiplier, 0.8);
     expect(next.modelById('glm-5.3')!.hidden, true);
     expect(next.modelById('step-5')!.name, 'Step 5');
     expect(next.config.mix.single.modelId, 'glm-5.3');

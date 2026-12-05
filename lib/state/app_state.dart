@@ -450,7 +450,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// 把新模型库合并进来：
-  /// 价格和名称跟随最新数据，用户设置的折扣、倍数、隐藏与渠道保留。
+  /// 价格和名称跟随最新数据，用户设置的倍率、隐藏与渠道保留。
   void _mergeCatalog() {
     final previous = {for (final model in models) model.id: model};
     final merged = <ModelSpec>[];
@@ -464,7 +464,6 @@ class AppState extends ChangeNotifier {
         preset.copyWith(
           channelId: old.channelId,
           offPeakMultiplier: old.offPeakMultiplier,
-          discount: old.discount,
           priceMultiplier: old.priceMultiplier,
           hidden: old.hidden,
         ),
