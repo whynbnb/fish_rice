@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../data/default_models.dart';
 import '../../logic/calculator.dart';
 import '../../models/channel.dart';
 import '../../models/model_spec.dart';
@@ -82,7 +83,7 @@ class _ModelsPageState extends State<ModelsPage> {
                             ),
                             const InfoHint(
                               message:
-                                  '价格为每百万 token，可随时编辑；混合单价按当前调用画像实时计算。',
+                                  '数据同步自 opencode.ai/console/go（$kCatalogSnapshot）；人民币价按设置中的汇率规则换算。',
                             ),
                             const SizedBox(width: 6),
                             Pill(
@@ -866,10 +867,26 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    _SectionLabel(
-                      title: '人民币价格',
-                      trailing: '¥ / 百万 token',
-                      color: scheme.secondary,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _SectionLabel(
+                            title: '人民币价格',
+                            trailing: '¥ / 百万 token',
+                            color: scheme.secondary,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: _fillCnyFromUsd,
+                          icon: const Icon(Icons.swap_vert_rounded, size: 15),
+                          label: const Text('按汇率换算'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Row(
@@ -969,6 +986,17 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     return text
         .replaceAll(RegExp(r'0+$'), '')
         .replaceAll(RegExp(r'\.$'), '');
+  }
+
+  /// 用美元价格按设置里的汇率规则填写人民币价格。
+  void _fillCnyFromUsd() {
+    final rule = widget.state.exchange;
+    setState(() {
+      _cnyCache.text = _fmtPrice(rule.convert(_parse(_usdCache)));
+      _cnyWrite.text = _fmtPrice(rule.convert(_parse(_usdWrite)));
+      _cnyInput.text = _fmtPrice(rule.convert(_parse(_usdInput)));
+      _cnyOutput.text = _fmtPrice(rule.convert(_parse(_usdOutput)));
+    });
   }
 
   void _fillFromMultiplier() {

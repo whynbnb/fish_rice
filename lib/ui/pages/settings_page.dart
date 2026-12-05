@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/default_models.dart';
+import '../../models/exchange_rule.dart';
 import '../../models/model_spec.dart';
 import '../../state/app_state.dart';
 import '../widgets/brand.dart';
 import '../widgets/common.dart';
+import '../widgets/inputs.dart';
 
 class SettingsPage extends StatelessWidget {
   final AppState state;
@@ -17,6 +20,8 @@ class SettingsPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _AppearanceCard(state: state),
+        const SizedBox(height: 16),
+        _ExchangeCard(state: state),
         const SizedBox(height: 16),
         _PreferenceCard(state: state),
       ],
@@ -144,7 +149,7 @@ class _PreferenceCard extends StatelessWidget {
         children: [
           const SectionHeader(
             title: '默认币种',
-            hint: '价格库会按币种切换，两套数值互不换算。',
+            hint: '价格库会按币种切换；人民币价由美元价按上面的汇率规则换算。',
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -173,6 +178,203 @@ class _PreferenceCard extends StatelessWidget {
   }
 }
 
+class _ExchangeCard extends StatefulWidget {
+  final AppState state;
+
+  const _ExchangeCard({required this.state});
+
+  @override
+  State<_ExchangeCard> createState() => _ExchangeCardState();
+}
+
+class _ExchangeCardState extends State<_ExchangeCard> {
+  late final TextEditingController _rate;
+  late final FocusNode _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _rate = TextEditingController(text: _fmt(widget.state.exchange.rate));
+    _focus = FocusNode();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _sync();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExchangeCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focus.hasFocus) _sync();
+  }
+
+  @override
+  void dispose() {
+    _rate.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _fmt(double value) {
+    final text = value.toStringAsFixed(4);
+    return text
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
+  }
+
+  String _fmtFixed(double value, int decimals) {
+    final text = value.toStringAsFixed(decimals);
+    if (!text.contains('.')) return text;
+    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
+
+  String _presetLabel(double preset) {
+    if ((preset - 6.6667).abs() < 0.00001) return 'DS Flash 6.67';
+    if ((preset - ExchangeRule.deepSeekAnchor).abs() < 0.00001) {
+      return 'DeepSeek 中值 6.70';
+    }
+    if ((preset - 6.8182).abs() < 0.00001) return 'DS Pro 6.82';
+    return '市场 7.20';
+  }
+
+  void _sync() {
+    final text = _fmt(widget.state.exchange.rate);
+    if (_rate.text != text) {
+      _rate.text = text;
+      _rate.selection = TextSelection.collapsed(offset: text.length);
+    }
+  }
+
+  void _applyRate(double rate) {
+    widget.state.setExchangeRate(rate);
+    _rate.text = _fmt(rate);
+    _rate.selection = TextSelection.collapsed(offset: _rate.text.length);
+    setState(() {});
+  }
+
+  void _applyToModels() {
+    final count = widget.state.applyExchangeToModels();
+    final rate = _fmt(widget.state.exchange.rate);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('已按 1 USD = $rate CNY 重算 $count 个模型'),
+      ),
+    );
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final rule = widget.state.exchange;
+    return GlassCard(
+      padding: const EdgeInsets.all(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeader(
+            title: '汇率换算',
+            hint: '人民币价格 = 美元价格 × 汇率。默认取 DeepSeek 官方价锚点，也可以换成自己的规则。',
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _rate,
+                  focusNode: _focus,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                    labelText: '1 USD 可兑换',
+                    suffixText: 'CNY',
+                    isDense: true,
+                  ),
+                  onChanged: (text) {
+                    final value = parseCompactNumber(text);
+                    if (value != null && value > 0) {
+                      widget.state.setExchangeRate(value);
+                      setState(() {});
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: FilledButton.tonalIcon(
+                  onPressed: _applyToModels,
+                  icon: const Icon(Icons.calculate_rounded, size: 17),
+                  label: const Text('重算'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final preset in ExchangeRule.presets)
+                ChoiceChip(
+                  label: Text(_presetLabel(preset)),
+                  selected: (rule.rate - preset).abs() < 0.00001,
+                  selectedColor: scheme.primary.withValues(alpha: 0.16),
+                  onSelected: (_) => _applyRate(preset),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text(
+                '取整精度',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 2, label: Text('2 位')),
+                  ButtonSegment(value: 3, label: Text('3 位')),
+                  ButtonSegment(value: 4, label: Text('4 位')),
+                ],
+                selected: {rule.decimals},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) {
+                  widget.state.setExchangeDecimals(selection.first);
+                  setState(() {});
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '示例：\$0.15 × ${_fmt(rule.rate)} = '
+            '¥${_fmtFixed(rule.convert(0.15), rule.decimals)}',
+            style: TextStyle(
+              fontSize: 11,
+              fontFamily: 'monospace',
+              color: scheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '重算会用当前美元价覆盖所有模型的人民币价，手动改过的人民币价也会被覆盖。',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.5,
+              color: scheme.onSurface.withValues(alpha: 0.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DataCard extends StatelessWidget {
   final AppState state;
 
@@ -194,7 +396,7 @@ class _DataCard extends StatelessWidget {
           _ActionRow(
             icon: Icons.restore_rounded,
             title: '恢复默认模型库',
-            subtitle: '重新载入内置价格，并重置 70/30 的默认混搭',
+            subtitle: '重新载入内置价格（快照 $kCatalogSnapshot），并清空当前混搭',
             onTap: () => _confirm(
               context,
               title: '恢复默认模型库？',

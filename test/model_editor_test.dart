@@ -73,4 +73,43 @@ void main() {
     expect(model.discount, closeTo(0.8, 1e-9));
     expect(state.modelById(kBaseModelId)!.discount, closeTo(0.8, 1e-9));
   });
+  testWidgets('模型编辑器按汇率换算人民币价格', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.dark),
+        home: Scaffold(body: ModelsPage(state: state)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加模型'));
+    await tester.pumpAndSettle();
+
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), '汇率测试模型');
+    await tester.enterText(fields.at(13), '2');
+    await tester.enterText(fields.at(14), '8');
+    await tester.ensureVisible(find.text('按汇率换算'));
+    await tester.tap(find.text('按汇率换算'));
+    await tester.pumpAndSettle();
+
+    final cnyInput = tester.widget<TextField>(fields.at(9)).controller!;
+    final cnyOutput = tester.widget<TextField>(fields.at(10)).controller!;
+    expect(cnyInput.text, '13.4');
+    expect(cnyOutput.text, '53.6');
+
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    final saved = state.models.last;
+    expect(saved.name, '汇率测试模型');
+    expect(saved.cny.input, closeTo(13.4, 1e-9));
+    expect(saved.cny.output, closeTo(53.6, 1e-9));
+  });
 }
+

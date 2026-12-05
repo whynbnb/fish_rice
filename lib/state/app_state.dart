@@ -5,10 +5,14 @@ import '../data/call_profiles.dart';
 import '../data/default_models.dart';
 import '../logic/calculator.dart';
 import '../models/channel.dart';
+import '../models/exchange_rule.dart';
 import '../models/model_spec.dart';
 import '../models/planner_config.dart';
 import '../models/saved_plan.dart';
 import '../services/app_store.dart';
+
+/// 内置模型库的数据版本。升级后会在启动时合并一次新数据。
+const int kCatalogVersion = 3;
 
 class AppState extends ChangeNotifier {
   AppState(this._store);
@@ -20,6 +24,7 @@ class AppState extends ChangeNotifier {
   List<Channel> channels = defaultChannelCopy();
   List<SavedPlan> scenarios = [];
   PlannerConfig config = const PlannerConfig();
+  ExchangeRule exchange = const ExchangeRule();
   bool loaded = false;
 
   List<ModelSpec> get visibleModels => [
@@ -35,8 +40,16 @@ class AppState extends ChangeNotifier {
 
   void load() {
     final data = _store.decode(_store.read());
+    var catalogVersion = 1;
     if (data != null) {
+      catalogVersion = (data['catalogVersion'] as num?)?.toInt() ?? 1;
       themeMode = _themeFromName(data['theme'] as String?);
+      final rawExchange = data['exchange'];
+      if (rawExchange is Map) {
+        exchange = ExchangeRule.fromJson(
+          rawExchange.cast<String, dynamic>(),
+        );
+      }
       final rawModels = data['models'];
       if (rawModels is List && rawModels.isNotEmpty) {
         models = [
@@ -67,6 +80,16 @@ class AppState extends ChangeNotifier {
         config = PlannerConfig.fromJson(rawConfig.cast<String, dynamic>());
       }
     }
+    if (catalogVersion < kCatalogVersion) {
+      _mergeCatalog();
+    }
+    final knownIds = {for (final model in models) model.id};
+    config = config.copyWith(
+      mix: [
+        for (final entry in config.mix)
+          if (knownIds.contains(entry.modelId)) entry,
+      ],
+    );
     if (config.profileId == kCustomProfileId &&
         config.inputPerRequest <= 0 &&
         config.outputPerRequest <= 0) {
@@ -332,13 +355,17 @@ class AppState extends ChangeNotifier {
   }
 
   void saveModel(ModelSpec model) {
-    final index = models.indexWhere((item) => item.id == model.id);
+    var nextModel = model;
+    if (model.cny.isZero && !model.usd.isZero) {
+      nextModel = model.copyWith(cny: exchange.convertPricing(model.usd));
+    }
+    final index = models.indexWhere((item) => item.id == nextModel.id);
     if (index >= 0) {
       final next = [...models];
-      next[index] = model;
+      next[index] = nextModel;
       models = next;
     } else {
-      models = [...models, model];
+      models = [...models, nextModel];
     }
     _changed();
   }
@@ -387,10 +414,72 @@ class AppState extends ChangeNotifier {
   }
 
   void resetCatalog() {
-    models = defaultModelCopy();
+    models = [
+      for (final model in defaultModelCopy())
+        model.copyWith(
+          cny: exchange.convertPricing(model.usd),
+        ),
+    ];
     channels = defaultChannelCopy();
     config = config.copyWith(mix: const []);
     _changed();
+  }
+
+  void setExchangeRate(double rate) {
+    final next = rate.isFinite ? rate.clamp(0.1, 100.0) : exchange.rate;
+    if (next == exchange.rate) return;
+    exchange = exchange.copyWith(rate: next);
+    _changed();
+  }
+
+  void setExchangeDecimals(int decimals) {
+    final next = decimals.clamp(0, 4);
+    if (next == exchange.decimals) return;
+    exchange = exchange.copyWith(decimals: next);
+    _changed();
+  }
+
+  /// 按当前汇率规则重算所有模型的人民币价格。
+  int applyExchangeToModels() {
+    models = [
+      for (final model in models)
+        model.copyWith(cny: exchange.convertPricing(model.usd)),
+    ];
+    _changed();
+    return models.length;
+  }
+
+  /// 把新模型库合并进来：
+  /// 价格和名称跟随最新数据，用户设置的折扣、倍数、隐藏与渠道保留。
+  void _mergeCatalog() {
+    final previous = {for (final model in models) model.id: model};
+    final merged = <ModelSpec>[];
+    for (final preset in kDefaultModels) {
+      final old = previous[preset.id];
+      if (old == null) {
+        merged.add(preset);
+        continue;
+      }
+      merged.add(
+        preset.copyWith(
+          channelId: old.channelId,
+          offPeakMultiplier: old.offPeakMultiplier,
+          discount: old.discount,
+          priceMultiplier: old.priceMultiplier,
+          hidden: old.hidden,
+        ),
+      );
+    }
+    for (final old in models) {
+      if (!old.builtIn) merged.add(old);
+    }
+    models = [
+      for (final model in merged)
+        if (model.cny.isZero && !model.usd.isZero)
+          model.copyWith(cny: exchange.convertPricing(model.usd))
+        else
+          model,
+    ];
   }
 
   void resetAll() {
@@ -398,6 +487,7 @@ class AppState extends ChangeNotifier {
     models = defaultModelCopy();
     channels = defaultChannelCopy();
     config = const PlannerConfig();
+    exchange = const ExchangeRule();
     _changed();
   }
 
@@ -413,7 +503,9 @@ class AppState extends ChangeNotifier {
   void _persist() {
     final data = {
       'version': 1,
+      'catalogVersion': kCatalogVersion,
       'theme': themeMode.name,
+      'exchange': exchange.toJson(),
       'config': config.toJson(),
       'channels': [for (final channel in channels) channel.toJson()],
       'scenarios': [for (final scenario in scenarios) scenario.toJson()],

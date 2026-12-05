@@ -11,7 +11,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
 
-    expect(state.models.length, 32);
+    expect(state.models.length, 31);
     expect(state.channels.length, 1);
     expect(state.channels.first.id, kDefaultChannelId);
     expect(state.models.first.id, kBaseModelId);
@@ -19,9 +19,68 @@ void main() {
     expect(state.config.profileId, kDefaultProfileId);
     expect(state.config.inputPerRequest, kDefaultInputPerRequest);
     expect(state.config.mix, isEmpty);
-    expect(state.visibleModels.length, 32);
+    expect(state.visibleModels.length, 31);
     expect(state.hiddenCount, 0);
     expect(state.plan.isEmpty, isTrue);
+  });
+
+  test('人民币价格按汇率规则换算并可重算', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+
+    expect(state.exchange.rate, 6.7);
+    final base = state.modelById(kBaseModelId)!;
+    expect(base.cny.input, closeTo(1.005, 1e-9));
+    expect(base.cny.output, closeTo(4.02, 1e-9));
+
+    state.setExchangeRate(7.2);
+    state.setExchangeDecimals(2);
+    final count = state.applyExchangeToModels();
+    expect(count, 31);
+    expect(state.modelById(kBaseModelId)!.cny.input, closeTo(1.08, 1e-9));
+    expect(state.modelById(kBaseModelId)!.cny.output, closeTo(4.32, 1e-9));
+  });
+
+  test('内置模型同步完整，非 DeepSeek 模型没有峰时加价', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+
+    expect(state.models.length, 31);
+    expect(state.modelById('glm-5.3')!.peakMultiplier, 1);
+    expect(state.modelById('gemini-4-argon')!.peakMultiplier, 1);
+    expect(state.modelById('deepseek-v4.1-flash')!.peakMultiplier, 2);
+    expect(state.modelById('gemini-4-argon')!.usd.input, 4);
+    expect(state.modelById('glm-5.4')!.note, contains('2026-12-03'));
+
+    for (final model in state.models) {
+      if (model.usd.isZero) continue;
+      expect(model.cny.input, closeTo(model.usd.input * 6.7, 0.0001),
+          reason: model.id);
+      expect(model.cny.output, closeTo(model.usd.output * 6.7, 0.0001),
+          reason: model.id);
+    }
+  });
+
+  test('旧版模型库启动时自动合并到当前快照', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+    state.saveModel(
+      state.modelById('glm-5.3')!.copyWith(discount: 0.8, hidden: true),
+    );
+    state.addMixModel('glm-5.3');
+
+    final raw = store.decode(store.read())!;
+    raw.remove('catalogVersion');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fish_rice.data.v2', store.encode(raw));
+
+    final next = AppState(await AppStore.open())..load();
+    expect(next.models.length, 31);
+    expect(next.modelById('glm-5.3')!.discount, 0.8);
+    expect(next.modelById('glm-5.3')!.hidden, true);
+    expect(next.modelById('step-5')!.name, 'Step 5');
+    expect(next.config.mix.single.modelId, 'glm-5.3');
   });
 
   test('隐藏模型后计划与混搭同步移除', () async {
