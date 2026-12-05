@@ -370,11 +370,19 @@ class UnitEstimate {
   final double cost;
   final double tokens;
   final double turns;
+  final double inputTokens;
+  final double outputTokens;
+  final double cachedTokens;
+  final double cacheHitRate;
 
   const UnitEstimate({
     required this.cost,
     required this.tokens,
     required this.turns,
+    this.inputTokens = 0,
+    this.outputTokens = 0,
+    this.cachedTokens = 0,
+    this.cacheHitRate = 0,
   });
 
   bool get isValid => cost > 0 && tokens > 0;
@@ -386,6 +394,47 @@ UnitEstimate estimateUnit(ModelSpec model, PlannerConfig config) {
     cost: profile.cost,
     tokens: profile.totalTokens,
     turns: profile.turns,
+    inputTokens: profile.inputTokens,
+    outputTokens: profile.outputTokens,
+    cachedTokens: profile.cachedTokens,
+    cacheHitRate: profile.inputTokens <= 0
+        ? 0
+        : profile.cachedTokens / profile.inputTokens,
+  );
+}
+
+/// 给定目标 token 或目标请求 / 任务后的成本估算。
+class UsageCostEstimate {
+  final double cost;
+  final double tokens;
+  final double units;
+  final double requests;
+
+  const UsageCostEstimate({
+    required this.cost,
+    required this.tokens,
+    required this.units,
+    required this.requests,
+  });
+
+  bool get isValid => cost > 0 && tokens > 0;
+}
+
+UsageCostEstimate estimateUsageCost({
+  required ModelSpec model,
+  required PlannerConfig config,
+  double? targetTokens,
+  double? targetUnits,
+}) {
+  final estimate = estimateUnit(model, config);
+  final units = targetTokens != null
+      ? (estimate.tokens > 0 ? targetTokens / estimate.tokens : 0.0)
+      : (targetUnits ?? 0.0);
+  return UsageCostEstimate(
+    cost: estimate.cost * units,
+    tokens: estimate.tokens * units,
+    units: units,
+    requests: estimate.turns * units,
   );
 }
 

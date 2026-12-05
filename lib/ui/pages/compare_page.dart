@@ -499,9 +499,12 @@ class _ReverseCard extends StatefulWidget {
   State<_ReverseCard> createState() => _ReverseCardState();
 }
 
+enum _ReverseMode { tokens, units }
+
 class _ReverseCardState extends State<_ReverseCard> {
   final _controller = TextEditingController(text: '1B');
   double _target = 1e9;
+  _ReverseMode _mode = _ReverseMode.tokens;
 
   @override
   void dispose() {
@@ -509,15 +512,41 @@ class _ReverseCardState extends State<_ReverseCard> {
     super.dispose();
   }
 
+  void _setMode(_ReverseMode mode) {
+    if (_mode == mode) return;
+    setState(() {
+      _mode = mode;
+      if (mode == _ReverseMode.units) {
+        _target = 10000;
+        _controller.text = '10K';
+      } else {
+        _target = 1e9;
+        _controller.text = '1B';
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final config = widget.state.config;
-    final rows = <(ModelSpec, double)>[];
+    final perTask = config.calcMode == CalcMode.perTask;
+    final rows = <(ModelSpec, double, double, double, double)>[];
     for (final model in widget.state.visibleModels) {
-      final unit = effectiveUnitCost(model, config);
-      if (unit <= 0) continue;
-      rows.add((model, _target / 1e6 * unit));
+      final result = estimateUsageCost(
+        model: model,
+        config: config,
+        targetTokens: _mode == _ReverseMode.tokens ? _target : null,
+        targetUnits: _mode == _ReverseMode.units ? _target : null,
+      );
+      if (!result.isValid) continue;
+      rows.add((
+        model,
+        result.cost,
+        result.tokens,
+        result.units,
+        result.requests,
+      ));
     }
     rows.sort((a, b) => a.$2.compareTo(b.$2));
 
@@ -526,24 +555,51 @@ class _ReverseCardState extends State<_ReverseCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(
+          const SectionHeader(
             title: '反算预算',
-            hint: '先定目标 token，再按当前调用画像算出需要多少预算。',
-            trailing: Pill(
-              text: '按当前调用画像',
-              color: scheme.tertiary,
-              icon: Icons.swap_horiz_rounded,
-            ),
+            hint: '先定目标 token 或目标请求 / 任务，再按当前调用画像算出需要多少预算。',
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SegmentedButton<_ReverseMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: _ReverseMode.tokens,
+                    label: Text('目标 token'),
+                  ),
+                  ButtonSegment(
+                    value: _ReverseMode.units,
+                    label: Text('目标请求 / 任务'),
+                  ),
+                ],
+                selected: {_mode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) => _setMode(selection.first),
+              ),
+              Pill(
+                text: '按当前调用画像',
+                color: scheme.tertiary,
+                icon: Icons.swap_horiz_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           SizedBox(
-            width: 260,
+            width: 280,
             child: TextField(
               controller: _controller,
-              decoration: const InputDecoration(
-                labelText: '目标 token',
-                suffixText: 'tokens',
-                prefixIcon: Icon(Icons.flag_outlined, size: 18),
+              decoration: InputDecoration(
+                labelText: _mode == _ReverseMode.tokens
+                    ? '目标 token'
+                    : (perTask ? '目标任务' : '目标请求'),
+                suffixText: _mode == _ReverseMode.tokens
+                    ? 'tokens'
+                    : (perTask ? '个' : '次'),
+                prefixIcon: const Icon(Icons.flag_outlined, size: 18),
               ),
               style: const TextStyle(
                 fontWeight: FontWeight.w600,
@@ -559,45 +615,103 @@ class _ReverseCardState extends State<_ReverseCard> {
           ),
           const SizedBox(height: 16),
           for (var i = 0; i < rows.length; i++) ...[
-            Row(
-              children: [
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: AppColors.modelColor(
-                      rows[i].$1.colorIndex,
-                      Theme.of(context).brightness,
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    rows[i].$1.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                Text(
-                  formatMoney(rows[i].$2, config.currency),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
+            _ReverseRow(
+              model: rows[i].$1,
+              cost: rows[i].$2,
+              tokens: rows[i].$3,
+              units: rows[i].$4,
+              requests: rows[i].$5,
+              mode: _mode,
+              perTask: perTask,
+              currency: config.currency,
             ),
             if (i != rows.length - 1) const SizedBox(height: 10),
           ],
           if (rows.isEmpty) const EmptyHint(message: '没有可计算的模型'),
         ],
       ),
+    );
+  }
+}
+
+class _ReverseRow extends StatelessWidget {
+  final ModelSpec model;
+  final double cost;
+  final double tokens;
+  final double units;
+  final double requests;
+  final _ReverseMode mode;
+  final bool perTask;
+  final Currency currency;
+
+  const _ReverseRow({
+    required this.model,
+    required this.cost,
+    required this.tokens,
+    required this.units,
+    required this.requests,
+    required this.mode,
+    required this.perTask,
+    required this.currency,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final subtitle = mode == _ReverseMode.tokens
+        ? perTask
+              ? '≈ ${formatTokens(units)} 个任务 · '
+                    '${formatTokens(requests)} 轮'
+              : '≈ ${formatTokens(units)} 次请求'
+        : perTask
+        ? '${formatTokens(tokens)} tokens · ${formatTokens(requests)} 轮'
+        : '${formatTokens(tokens)} tokens';
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            color: AppColors.modelColor(
+              model.colorIndex,
+              Theme.of(context).brightness,
+            ),
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                model.name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: scheme.onSurface.withValues(alpha: 0.42),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Text(
+          formatMoney(cost, currency),
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }
