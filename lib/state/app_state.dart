@@ -229,7 +229,7 @@ class AppState extends ChangeNotifier {
       for (final entry in config.mix)
         if (entry.modelId != modelId) entry,
     ];
-    if (next.isEmpty) return;
+    if (next.length == config.mix.length) return;
     config = config.copyWith(mix: next);
     _changed();
   }

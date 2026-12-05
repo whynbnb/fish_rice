@@ -607,9 +607,7 @@ class _MixRow extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               IconButton(
-                onPressed: state.config.mix.length <= 1
-                    ? null
-                    : () => state.removeMixModel(model.id),
+                onPressed: () => state.removeMixModel(model.id),
                 icon: const Icon(Icons.close_rounded, size: 16),
                 visualDensity: VisualDensity.compact,
                 tooltip: '移出混搭',

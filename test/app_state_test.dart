@@ -107,6 +107,20 @@ void main() {
     expect(state.visibleModels.any((m) => m.id == kBaseModelId), isTrue);
   });
 
+  test('混搭只剩一个模型时也能移除，清空后计划为空', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(100);
+    state.addMixModel(kBaseModelId);
+
+    expect(state.config.mix.length, 1);
+    expect(state.plan.usages.length, 1);
+
+    state.removeMixModel(kBaseModelId);
+    expect(state.config.mix, isEmpty);
+    expect(state.plan.isEmpty, isTrue);
+  });
+
   test('调用画像预设可切换，手动修改后变为自定义', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
