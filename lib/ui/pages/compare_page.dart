@@ -29,6 +29,7 @@ class ComparePage extends StatelessWidget {
           mixMode: MixMode.budgetShare,
         ),
         models: state.visibleModels,
+        allModels: state.models,
       );
       if (result.usages.isEmpty) continue;
       entries.add(_CompareEntry(model: model, result: result));

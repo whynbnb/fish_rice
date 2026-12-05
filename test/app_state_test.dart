@@ -107,6 +107,21 @@ void main() {
     expect(state.visibleModels.any((m) => m.id == kBaseModelId), isTrue);
   });
 
+  test('隐藏基准模型后倍率基准保持不变', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(100);
+    state.setCacheHitRate(0.6);
+    state.setInputPerRequest(20000);
+    state.setOutputPerRequest(2000);
+    state.addMixModel('glm-5.3');
+
+    final before = state.plan.usages.single.multiplier;
+    state.toggleModelVisibility(kBaseModelId);
+
+    expect(state.plan.usages.single.multiplier, closeTo(before, 1e-9));
+  });
+
   test('混搭只剩一个模型时也能移除，清空后计划为空', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();

@@ -441,8 +441,12 @@ UsageCostEstimate estimateUsageCost({
 PlanResult computePlan({
   required PlannerConfig config,
   required List<ModelSpec> models,
+  List<ModelSpec>? allModels,
 }) {
   final byId = {for (final model in models) model.id: model};
+  // 基准倍率始终使用完整模型库中的 DeepSeek Flash，避免隐藏基准模型后
+  // 回退到“第一个可见模型”，导致所有 × DS 倍率漂移。
+  final lookup = {for (final model in (allModels ?? models)) model.id: model};
   final entries = <MixEntry>[
     for (final entry in config.mix)
       if (entry.weight > 0 && byId.containsKey(entry.modelId)) entry,
@@ -450,7 +454,7 @@ PlanResult computePlan({
   final totalWeight = entries.fold<double>(0, (sum, e) => sum + e.weight);
   final budget = math.max(0.0, config.budget);
 
-  final base = byId[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
+  final base = lookup[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
   final baseUnit = base == null ? 0.0 : effectiveUnitCost(base, config);
 
   final shares = <String, double>{};
@@ -576,6 +580,7 @@ class TokenRange {
 TokenRange tokenRange({
   required PlannerConfig config,
   required List<ModelSpec> models,
+  List<ModelSpec>? allModels,
   double delta = 0.1,
 }) {
   final safeDelta = delta.abs().clamp(0.0, 1.0);
@@ -588,7 +593,11 @@ TokenRange tokenRange({
       ),
       steadyCacheHitRate: (config.steadyCacheHitRate + offset).clamp(0.0, 1.0),
     );
-    return computePlan(config: next, models: models).totalTokens;
+    return computePlan(
+      config: next,
+      models: models,
+      allModels: allModels,
+    ).totalTokens;
   }
 
   final low = tokensAt(-safeDelta);

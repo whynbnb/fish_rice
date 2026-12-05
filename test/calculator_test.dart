@@ -79,6 +79,33 @@ void main() {
     expect(plan.usages.single.multiplier, closeTo(expected, 1e-9));
   });
 
+  test('隐藏基准模型后倍率仍以 DeepSeek 为基准', () {
+    final ds = models.firstWhere((m) => m.id == kBaseModelId);
+    final glm = models.firstWhere((m) => m.id == 'glm-5.3');
+    final config = baseConfig(
+      mix: const [MixEntry(modelId: 'glm-5.3', weight: 1)],
+    );
+
+    final visibleOnly = computePlan(
+      config: config,
+      models: [glm],
+    );
+    final withAll = computePlan(
+      config: config,
+      models: [glm],
+      allModels: models,
+    );
+
+    expect(visibleOnly.usages.single.multiplier, closeTo(1, 1e-9));
+    expect(
+      withAll.usages.single.multiplier,
+      closeTo(
+        effectiveUnitCost(glm, config) / effectiveUnitCost(ds, config),
+        1e-9,
+      ),
+    );
+  });
+
   test('预算份额混搭：每份预算各自算 token', () {
     const mix = [
       MixEntry(modelId: kBaseModelId, weight: 0.7),

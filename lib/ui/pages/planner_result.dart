@@ -36,7 +36,11 @@ class PlanResultCard extends StatelessWidget {
     }
 
     final cacheCost = plan.usages.fold<double>(0, (s, u) => s + u.cacheCost);
-    final range = tokenRange(config: config, models: state.visibleModels);
+    final range = tokenRange(
+      config: config,
+      models: state.visibleModels,
+      allModels: state.models,
+    );
     final writeCost = plan.usages.fold<double>(
       0,
       (s, u) => s + u.cacheWriteCost,

@@ -36,7 +36,11 @@ class AppState extends ChangeNotifier {
 
   int get hiddenCount => models.where((model) => model.hidden).length;
 
-  PlanResult get plan => computePlan(config: config, models: visibleModels);
+  PlanResult get plan => computePlan(
+    config: config,
+    models: visibleModels,
+    allModels: models,
+  );
 
   Currency get currency => config.currency;
 
@@ -436,8 +440,11 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  PlanResult scenarioPlan(SavedPlan scenario) =>
-      computePlan(config: scenario.config, models: visibleModels);
+  PlanResult scenarioPlan(SavedPlan scenario) => computePlan(
+    config: scenario.config,
+    models: visibleModels,
+    allModels: models,
+  );
 
   void applyScenario(String id) {
     final index = scenarios.indexWhere((scenario) => scenario.id == id);
