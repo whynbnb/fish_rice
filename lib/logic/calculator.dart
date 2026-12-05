@@ -240,6 +240,12 @@ _TurnCost _turnCost(
   final outputTokens =
       math.max(0.0, config.outputPerRequest) +
       math.max(0.0, config.reasoningTokensPerTurn);
+  // 与「完全不使用缓存」相比的净节省：
+  // 命中部分省下 cache input 差价，写入部分相对 miss 可能更贵也可能更便宜。
+  final cacheSavings =
+      (cached * (inputPrice - cachePrice) +
+          writeTokens * (inputPrice - writePrice)) /
+      1e6;
   return _TurnCost(
     turn: turn,
     context: context,
@@ -249,7 +255,7 @@ _TurnCost _turnCost(
     missCost: missTokens * inputPrice / 1e6,
     outputCost: outputTokens * outputPrice / 1e6,
     compactionCost: compactionCost,
-    cacheSavings: cached * (inputPrice - cachePrice) / 1e6,
+    cacheSavings: cacheSavings,
     longContext: model.usesLongContext(context),
   );
 }
@@ -454,7 +460,8 @@ PlanResult computePlan({
   final totalWeight = entries.fold<double>(0, (sum, e) => sum + e.weight);
   final budget = math.max(0.0, config.budget);
 
-  final base = lookup[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
+  final base =
+      lookup[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
   final baseUnit = base == null ? 0.0 : effectiveUnitCost(base, config);
 
   final shares = <String, double>{};

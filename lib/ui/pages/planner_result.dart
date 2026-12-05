@@ -322,7 +322,7 @@ class PlanResultCard extends StatelessWidget {
                 ),
                 _VerticalRule(color: Colors.white.withValues(alpha: 0.12)),
                 _FooterStat(
-                  label: '缓存省下',
+                  label: '缓存净省',
                   value: formatMoney(plan.cacheSavings, config.currency),
                   highlight: true,
                 ),

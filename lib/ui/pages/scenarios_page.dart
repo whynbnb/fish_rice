@@ -363,7 +363,7 @@ class _ScenarioCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _MiniMetric(
-                    label: '缓存省下',
+                    label: '缓存净省',
                     value: formatMoney(plan.cacheSavings, currency),
                     highlight: true,
                   ),
@@ -563,7 +563,7 @@ class _ComparisonTable extends StatelessWidget {
         monetary: true,
       ),
       _Metric(
-        label: '缓存省下',
+        label: '缓存净省',
         value: (plan, currency) => formatMoney(plan.cacheSavings, currency),
         score: (plan) => plan.cacheSavings,
         monetary: true,

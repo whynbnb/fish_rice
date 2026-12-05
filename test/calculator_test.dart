@@ -49,10 +49,7 @@ void main() {
   });
 
   test('100% 缓存命中显著增加 token', () {
-    final plan = computePlan(
-      config: baseConfig(cache: 1),
-      models: models,
-    );
+    final plan = computePlan(config: baseConfig(cache: 1), models: models);
     // 单位成本 = (20000*0.003 + 2000*0.6)/22000 = 0.0572727 / 1M
     expect(plan.totalTokens, closeTo(100 / 0.057272727 * 1e6, 10));
     expect(plan.cacheSavings, greaterThan(0));
@@ -69,8 +66,8 @@ void main() {
     final ds = models.firstWhere((m) => m.id == kBaseModelId);
     final glm = models.firstWhere((m) => m.id == 'glm-5.3');
     final config = baseConfig();
-    final expected = effectiveUnitCost(glm, config) /
-        effectiveUnitCost(ds, config);
+    final expected =
+        effectiveUnitCost(glm, config) / effectiveUnitCost(ds, config);
     final plan = computePlan(
       config: baseConfig(mix: const [MixEntry(modelId: 'glm-5.3', weight: 1)]),
       models: models,
@@ -86,10 +83,7 @@ void main() {
       mix: const [MixEntry(modelId: 'glm-5.3', weight: 1)],
     );
 
-    final visibleOnly = computePlan(
-      config: config,
-      models: [glm],
-    );
+    final visibleOnly = computePlan(config: config, models: [glm]);
     final withAll = computePlan(
       config: config,
       models: [glm],
@@ -111,13 +105,18 @@ void main() {
       MixEntry(modelId: kBaseModelId, weight: 0.7),
       MixEntry(modelId: 'glm-5.3', weight: 0.3),
     ];
-    final plan = computePlan(config: baseConfig(mix: mix), models: models);
+    final plan = computePlan(
+      config: baseConfig(mix: mix),
+      models: models,
+    );
     expect(plan.usages.length, 2);
     expect(plan.usages[0].spend, closeTo(70, 0.001));
     expect(plan.usages[1].spend, closeTo(30, 0.001));
     final dsModel = models.firstWhere((m) => m.id == kBaseModelId);
     final glmModel = models.firstWhere((m) => m.id == 'glm-5.3');
-    final expectedRatio = 70 * effectiveUnitCost(glmModel, baseConfig()) /
+    final expectedRatio =
+        70 *
+        effectiveUnitCost(glmModel, baseConfig()) /
         (30 * effectiveUnitCost(dsModel, baseConfig()));
     expect(
       plan.usages[0].totalTokens / plan.usages[1].totalTokens,
@@ -154,9 +153,7 @@ void main() {
     );
     final adjusted = computePlan(
       config: baseConfig(mix: mix),
-      models: [
-        model.copyWith(priceMultiplier: 1.2),
-      ],
+      models: [model.copyWith(priceMultiplier: 1.2)],
     );
     expect(
       adjusted.blendedUnitCost,
@@ -185,10 +182,7 @@ void main() {
       models: const [model],
     );
     // 0.4 * 2 + 0.4 * 0.5 + 0.2 * 1 = 1.2
-    expect(
-      mixed.blendedUnitCost,
-      closeTo(flat.blendedUnitCost * 1.2, 0.0001),
-    );
+    expect(mixed.blendedUnitCost, closeTo(flat.blendedUnitCost * 1.2, 0.0001));
   });
 
   test('缓存写入价格参与计算', () {
@@ -197,26 +191,15 @@ void main() {
       name: 'Write Test',
       vendor: 'Test',
       cny: TokenPricing.zero,
-      usd: TokenPricing(
-        cacheInput: 0.1,
-        cacheWrite: 2,
-        input: 1,
-        output: 4,
-      ),
+      usd: TokenPricing(cacheInput: 0.1, cacheWrite: 2, input: 1, output: 4),
     );
     PlannerConfig config(double share) => baseConfig(
-          cache: 0,
-          write: share,
-          mix: const [MixEntry(modelId: 'write-test', weight: 1)],
-        );
-    final none = computePlan(
-      config: config(0),
-      models: const [model],
+      cache: 0,
+      write: share,
+      mix: const [MixEntry(modelId: 'write-test', weight: 1)],
     );
-    final half = computePlan(
-      config: config(0.5),
-      models: const [model],
-    );
+    final none = computePlan(config: config(0), models: const [model]);
+    final half = computePlan(config: config(0.5), models: const [model]);
     // 输入有效单价 = 0.5 * 1 + 0.5 * 2 = 1.5
     expect(
       half.blendedUnitCost,
@@ -224,6 +207,33 @@ void main() {
     );
     expect(half.totalTokens, lessThan(none.totalTokens));
     expect(half.usages.single.cacheWriteCost, greaterThan(0));
+  });
+
+  test('缓存净省扣除写入溢价', () {
+    const model = ModelSpec(
+      id: 'write-savings-test',
+      name: 'Write Savings Test',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing(cacheInput: 0.1, cacheWrite: 2, input: 1, output: 4),
+    );
+    final plan = computePlan(
+      config: baseConfig(
+        cache: 0.5,
+        write: 0.5,
+        input: 10000,
+        output: 0,
+        mix: const [MixEntry(modelId: 'write-savings-test', weight: 1)],
+      ),
+      models: const [model],
+    );
+    final usage = plan.usages.single;
+    final writeTokens = usage.uncachedInputTokens * 0.5;
+    final expected =
+        (usage.cachedInputTokens * (1 - 0.1) + writeTokens * (1 - 2)) / 1e6;
+
+    expect(plan.cacheSavings, closeTo(expected, 1e-9));
+    expect(plan.cacheSavings, lessThan(usage.cachedInputTokens * 0.9 / 1e6));
   });
 
   test('人民币价格独立生效', () {
