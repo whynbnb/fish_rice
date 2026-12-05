@@ -8,12 +8,7 @@ double? parseCompactNumber(String raw) {
   var s = raw.trim().toLowerCase().replaceAll(',', '').replaceAll(' ', '');
   s = s.replaceAll('tokens', '');
   if (s.isEmpty) return null;
-  final factor = <String, double>{
-    'k': 1e3,
-    'm': 1e6,
-    'b': 1e9,
-    't': 1e12,
-  };
+  final factor = <String, double>{'k': 1e3, 'm': 1e6, 'b': 1e9, 't': 1e12};
   var multiplier = 1.0;
   final suffix = s.isEmpty ? '' : s[s.length - 1];
   if (factor.containsKey(suffix)) {
@@ -109,8 +104,9 @@ class _MoneyFieldState extends State<MoneyField> {
     final text = compactInput(widget.value);
     if (_controller.text != text) {
       _controller.text = text;
-      _controller.selection =
-          TextSelection.collapsed(offset: _controller.text.length);
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
     }
   }
 
@@ -148,8 +144,10 @@ class _MoneyFieldState extends State<MoneyField> {
           fontWeight: FontWeight.w600,
           color: scheme.onSurface.withValues(alpha: 0.35),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
       ),
       onChanged: (text) {
         final value = parseCompactNumber(text);
@@ -203,8 +201,9 @@ class _TokenFieldState extends State<TokenField> {
     final text = compactInput(widget.value);
     if (_controller.text != text) {
       _controller.text = text;
-      _controller.selection =
-          TextSelection.collapsed(offset: _controller.text.length);
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
     }
   }
 
@@ -230,10 +229,11 @@ class _TokenFieldState extends State<TokenField> {
         labelText: widget.label,
         suffixText: widget.suffix,
         suffixStyle: const TextStyle(fontSize: 11),
-        prefixIcon:
-            widget.icon == null ? null : Icon(widget.icon, size: 18),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        prefixIcon: widget.icon == null ? null : Icon(widget.icon, size: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 15,
+        ),
       ),
       onChanged: (text) {
         final value = parseCompactNumber(text);
@@ -278,9 +278,8 @@ class LabeledSlider extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
             if (info != null) InfoHint(message: info!),
@@ -307,9 +306,9 @@ class LabeledSlider extends StatelessWidget {
           Text(
             hint!,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  color: scheme.onSurface.withValues(alpha: 0.45),
-                ),
+              fontSize: 11,
+              color: scheme.onSurface.withValues(alpha: 0.45),
+            ),
           ),
       ],
     );

@@ -67,7 +67,8 @@ void main() {
     expect(points[1].tokens, lessThan(points[2].tokens));
   });
 
-  test('输入长度跨过阈值后单价跳升并标记长上下文', () {    final points = contextSensitivity(
+  test('输入长度跨过阈值后单价跳升并标记长上下文', () {
+    final points = contextSensitivity(
       model: model,
       config: config(),
       inputs: const [50000, 200000],

@@ -35,11 +35,7 @@ Future<void> capture(
       child: Center(
         child: RepaintBoundary(
           key: key,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: art,
-          ),
+          child: SizedBox(width: size, height: size, child: art),
         ),
       ),
     ),
@@ -66,9 +62,7 @@ void main() {
         child: Stack(
           children: [
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: _glow),
-              ),
+              child: DecoratedBox(decoration: BoxDecoration(gradient: _glow)),
             ),
             const Center(child: FishRiceArt(size: 800)),
           ],
@@ -79,9 +73,7 @@ void main() {
 
     await capture(
       tester,
-      const Center(
-        child: FishRiceArt(size: 640),
-      ),
+      const Center(child: FishRiceArt(size: 640)),
       'assets/icon/app_icon_foreground.png',
     );
 

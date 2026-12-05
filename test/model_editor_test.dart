@@ -27,10 +27,7 @@ void main() {
 
     expect(find.text('按 DeepSeek 倍率快速填写'), findsOneWidget);
     expect(
-      find.descendant(
-        of: find.byType(Dialog),
-        matching: find.text('缓存写入'),
-      ),
+      find.descendant(of: find.byType(Dialog), matching: find.text('缓存写入')),
       findsNWidgets(2),
     );
     expect(
@@ -61,8 +58,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final multiplierField = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == '倍率',
+      (widget) => widget is TextField && widget.decoration?.labelText == '倍率',
     );
     expect(find.text('价格系数'), findsOneWidget);
     expect(multiplierField, findsOneWidget);
@@ -110,4 +106,3 @@ void main() {
     expect(saved.cny.output, closeTo(53.6, 1e-9));
   });
 }
-

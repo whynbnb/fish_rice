@@ -26,7 +26,9 @@ class AppColors {
 
   static Color _darken(Color color, double amount) {
     final hsl = HSLColor.fromColor(color);
-    return hsl.withLightness((hsl.lightness - amount).clamp(0.0, 1.0)).toColor();
+    return hsl
+        .withLightness((hsl.lightness - amount).clamp(0.0, 1.0))
+        .toColor();
   }
 }
 
@@ -40,42 +42,48 @@ ThemeData buildAppTheme(Brightness brightness) {
   final scheme = base.copyWith(
     primary: isDark ? const Color(0xFF8AA4FF) : const Color(0xFF2A4FA8),
     onPrimary: isDark ? const Color(0xFF0A1B2A) : Colors.white,
-    primaryContainer:
-        isDark ? const Color(0xFF1B3B6B) : const Color(0xFFDCE6FF),
-    onPrimaryContainer:
-        isDark ? const Color(0xFFD7E2FF) : const Color(0xFF0D2A57),
+    primaryContainer: isDark
+        ? const Color(0xFF1B3B6B)
+        : const Color(0xFFDCE6FF),
+    onPrimaryContainer: isDark
+        ? const Color(0xFFD7E2FF)
+        : const Color(0xFF0D2A57),
     secondary: isDark ? const Color(0xFFFFA25E) : const Color(0xFFC9611C),
     onSecondary: isDark ? const Color(0xFF2A1405) : Colors.white,
-    secondaryContainer:
-        isDark ? const Color(0xFF4A2A12) : const Color(0xFFFFE3CE),
-    onSecondaryContainer:
-        isDark ? const Color(0xFFFFDCC4) : const Color(0xFF4A2008),
+    secondaryContainer: isDark
+        ? const Color(0xFF4A2A12)
+        : const Color(0xFFFFE3CE),
+    onSecondaryContainer: isDark
+        ? const Color(0xFFFFDCC4)
+        : const Color(0xFF4A2008),
     tertiary: isDark ? const Color(0xFF56D7BC) : const Color(0xFF0F8571),
     surface: isDark ? const Color(0xFF0E2333) : const Color(0xFFFFFFFF),
     onSurface: isDark ? const Color(0xFFE7F1F8) : const Color(0xFF102433),
-    surfaceContainerLowest:
-        isDark ? const Color(0xFF081A27) : const Color(0xFFFBF8F0),
-    surfaceContainerLow:
-        isDark ? const Color(0xFF0C1F2E) : const Color(0xFFF7F2E7),
-    surfaceContainer:
-        isDark ? const Color(0xFF102838) : const Color(0xFFF1EBDD),
-    surfaceContainerHigh:
-        isDark ? const Color(0xFF163346) : const Color(0xFFEAE3D4),
-    surfaceContainerHighest:
-        isDark ? const Color(0xFF1C3C51) : const Color(0xFFE3DCCB),
+    surfaceContainerLowest: isDark
+        ? const Color(0xFF081A27)
+        : const Color(0xFFFBF8F0),
+    surfaceContainerLow: isDark
+        ? const Color(0xFF0C1F2E)
+        : const Color(0xFFF7F2E7),
+    surfaceContainer: isDark
+        ? const Color(0xFF102838)
+        : const Color(0xFFF1EBDD),
+    surfaceContainerHigh: isDark
+        ? const Color(0xFF163346)
+        : const Color(0xFFEAE3D4),
+    surfaceContainerHighest: isDark
+        ? const Color(0xFF1C3C51)
+        : const Color(0xFFE3DCCB),
     outline: isDark ? const Color(0xFF3D5A6E) : const Color(0xFFC9C0AC),
-    outlineVariant:
-        isDark ? const Color(0xFF243F52) : const Color(0xFFE2DACC),
+    outlineVariant: isDark ? const Color(0xFF243F52) : const Color(0xFFE2DACC),
     error: isDark ? const Color(0xFFFF8A8A) : const Color(0xFFC43D3D),
   );
 
-  final textTheme = (isDark
-          ? Typography.material2021(platform: TargetPlatform.iOS).white
-          : Typography.material2021(platform: TargetPlatform.iOS).black)
-      .apply(
-    bodyColor: scheme.onSurface,
-    displayColor: scheme.onSurface,
-  );
+  final textTheme =
+      (isDark
+              ? Typography.material2021(platform: TargetPlatform.iOS).white
+              : Typography.material2021(platform: TargetPlatform.iOS).black)
+          .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
   return ThemeData(
     useMaterial3: true,
@@ -99,9 +107,7 @@ ThemeData buildAppTheme(Brightness brightness) {
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
       ),
-      titleMedium: textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-      ),
+      titleMedium: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       bodyMedium: textTheme.bodyMedium?.copyWith(height: 1.45),
       labelLarge: textTheme.labelLarge?.copyWith(
         fontWeight: FontWeight.w600,
@@ -116,8 +122,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       hintStyle: TextStyle(
         color: scheme.onSurface.withValues(alpha: 0.4),
         fontWeight: FontWeight.w400,
@@ -141,9 +146,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
@@ -151,17 +154,13 @@ ThemeData buildAppTheme(Brightness brightness) {
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         side: BorderSide(color: scheme.outlineVariant),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
@@ -207,7 +206,9 @@ ThemeData buildAppTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: isDark ? const Color(0xFF1B3C51) : const Color(0xFF183A4E),
+      backgroundColor: isDark
+          ? const Color(0xFF1B3C51)
+          : const Color(0xFF183A4E),
       contentTextStyle: const TextStyle(color: Colors.white),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),

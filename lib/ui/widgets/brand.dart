@@ -7,11 +7,7 @@ class FishRiceMark extends StatelessWidget {
   final double size;
   final bool withBackground;
 
-  const FishRiceMark({
-    super.key,
-    this.size = 52,
-    this.withBackground = true,
-  });
+  const FishRiceMark({super.key, this.size = 52, this.withBackground = true});
 
   @override
   Widget build(BuildContext context) {
@@ -54,10 +50,7 @@ class FishRiceArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _FishRicePainter(),
-    );
+    return CustomPaint(size: Size.square(size), painter: _FishRicePainter());
   }
 }
 
@@ -113,9 +106,30 @@ class _FishRicePainter extends CustomPainter {
   void _paintRice(Canvas canvas, double w, double h) {
     final rice = Path()
       ..moveTo(w * 0.215, h * 0.720)
-      ..cubicTo(w * 0.206, h * 0.612, w * 0.292, h * 0.548, w * 0.374, h * 0.568)
-      ..cubicTo(w * 0.416, h * 0.510, w * 0.544, h * 0.504, w * 0.588, h * 0.566)
-      ..cubicTo(w * 0.690, h * 0.544, w * 0.786, h * 0.606, w * 0.785, h * 0.720)
+      ..cubicTo(
+        w * 0.206,
+        h * 0.612,
+        w * 0.292,
+        h * 0.548,
+        w * 0.374,
+        h * 0.568,
+      )
+      ..cubicTo(
+        w * 0.416,
+        h * 0.510,
+        w * 0.544,
+        h * 0.504,
+        w * 0.588,
+        h * 0.566,
+      )
+      ..cubicTo(
+        w * 0.690,
+        h * 0.544,
+        w * 0.786,
+        h * 0.606,
+        w * 0.785,
+        h * 0.720,
+      )
       ..close();
 
     canvas.drawPath(
@@ -150,11 +164,7 @@ class _FishRicePainter extends CustomPainter {
       canvas.rotate(g[2]);
       canvas.translate(-center.dx, -center.dy);
       canvas.drawOval(
-        Rect.fromCenter(
-          center: center,
-          width: w * 0.040,
-          height: h * 0.015,
-        ),
+        Rect.fromCenter(center: center, width: w * 0.040, height: h * 0.015),
         shade,
       );
       canvas.restore();
@@ -167,14 +177,7 @@ class _FishRicePainter extends CustomPainter {
     final bowl = Path()
       ..moveTo(w * 0.150, h * 0.720)
       ..quadraticBezierTo(w * 0.5, h * 0.676, w * 0.850, h * 0.720)
-      ..cubicTo(
-        w * 0.834,
-        h * 0.836,
-        w * 0.708,
-        h * 0.936,
-        w * 0.5,
-        h * 0.936,
-      )
+      ..cubicTo(w * 0.834, h * 0.836, w * 0.708, h * 0.936, w * 0.5, h * 0.936)
       ..cubicTo(
         w * 0.292,
         h * 0.936,
@@ -226,9 +229,30 @@ class _FishRicePainter extends CustomPainter {
     // 尾巴：圆润的两片
     final tail = Path()
       ..moveTo(w * 0.222, h * 0.396)
-      ..cubicTo(w * 0.150, h * 0.332, w * 0.092, h * 0.310, w * 0.058, h * 0.322)
-      ..cubicTo(w * 0.090, h * 0.380, w * 0.100, h * 0.410, w * 0.072, h * 0.442)
-      ..cubicTo(w * 0.118, h * 0.452, w * 0.172, h * 0.440, w * 0.226, h * 0.424)
+      ..cubicTo(
+        w * 0.150,
+        h * 0.332,
+        w * 0.092,
+        h * 0.310,
+        w * 0.058,
+        h * 0.322,
+      )
+      ..cubicTo(
+        w * 0.090,
+        h * 0.380,
+        w * 0.100,
+        h * 0.410,
+        w * 0.072,
+        h * 0.442,
+      )
+      ..cubicTo(
+        w * 0.118,
+        h * 0.452,
+        w * 0.172,
+        h * 0.440,
+        w * 0.226,
+        h * 0.424,
+      )
       ..close();
     canvas.drawPath(
       tail,
@@ -252,10 +276,38 @@ class _FishRicePainter extends CustomPainter {
     // 圆滚滚的身体
     final body = Path()
       ..moveTo(w * 0.216, h * 0.398)
-      ..cubicTo(w * 0.216, h * 0.286, w * 0.360, h * 0.228, w * 0.508, h * 0.232)
-      ..cubicTo(w * 0.686, h * 0.236, w * 0.826, h * 0.314, w * 0.844, h * 0.406)
-      ..cubicTo(w * 0.826, h * 0.498, w * 0.686, h * 0.566, w * 0.508, h * 0.562)
-      ..cubicTo(w * 0.360, h * 0.558, w * 0.216, h * 0.510, w * 0.216, h * 0.398)
+      ..cubicTo(
+        w * 0.216,
+        h * 0.286,
+        w * 0.360,
+        h * 0.228,
+        w * 0.508,
+        h * 0.232,
+      )
+      ..cubicTo(
+        w * 0.686,
+        h * 0.236,
+        w * 0.826,
+        h * 0.314,
+        w * 0.844,
+        h * 0.406,
+      )
+      ..cubicTo(
+        w * 0.826,
+        h * 0.498,
+        w * 0.686,
+        h * 0.566,
+        w * 0.508,
+        h * 0.562,
+      )
+      ..cubicTo(
+        w * 0.360,
+        h * 0.558,
+        w * 0.216,
+        h * 0.510,
+        w * 0.216,
+        h * 0.398,
+      )
       ..close();
     canvas.drawPath(
       body,

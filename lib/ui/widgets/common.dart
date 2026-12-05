@@ -76,9 +76,7 @@ class _Glow extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ),
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );
@@ -111,14 +109,15 @@ class GlassCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: gradient == null
             ? (fill ??
-                (isDark
-                    ? scheme.surface.withValues(alpha: 0.72)
-                    : Colors.white.withValues(alpha: 0.88)))
+                  (isDark
+                      ? scheme.surface.withValues(alpha: 0.72)
+                      : Colors.white.withValues(alpha: 0.88)))
             : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: borderColor ??
+          color:
+              borderColor ??
               (isDark
                   ? Colors.white.withValues(alpha: 0.07)
                   : scheme.outlineVariant.withValues(alpha: 0.55)),
@@ -215,8 +214,8 @@ class SectionHeader extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurface.withValues(alpha: 0.55),
-                      ),
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
                 ),
               ],
             ],
@@ -299,11 +298,8 @@ class AnimatedValue extends StatelessWidget {
       tween: Tween(begin: 0, end: value),
       duration: duration,
       curve: Curves.easeOutCubic,
-      builder: (context, animated, _) => Text(
-        formatter(animated),
-        style: style,
-        textAlign: textAlign,
-      ),
+      builder: (context, animated, _) =>
+          Text(formatter(animated), style: style, textAlign: textAlign),
     );
   }
 }
@@ -330,9 +326,8 @@ class EmptyHint extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface.withValues(alpha: 0.5),
-                ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.5)),
           ),
         ],
       ),
