@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../logic/build_estimates.dart';
+import '../../models/planner_config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// 按当前预算与请求数粗略换算能完成多少任务。
+/// 按当前预算与任务数粗略换算能完成多少任务。
 class BuildEstimateCard extends StatelessWidget {
   final AppState state;
 
@@ -40,7 +41,8 @@ class BuildEstimateCard extends StatelessWidget {
       );
     }
 
-    final estimates = buildEstimates(plan.totalRequests);
+    final estimates = buildEstimates(plan.totalTasks);
+    final unitLabel = plan.mode == CalcMode.perTask ? '个任务' : '次请求';
     return GlassCard(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -50,7 +52,7 @@ class BuildEstimateCard extends StatelessWidget {
             title: '能做什么',
             hint: '按当前预算与调用画像粗略估算；不同项目差异很大，仅作量级参考。',
             trailing: Pill(
-              text: '≈ ${formatTokens(plan.totalRequests)} 次请求',
+              text: '≈ ${formatTokens(plan.totalTasks)} $unitLabel',
               color: scheme.primary,
               icon: Icons.task_alt_rounded,
             ),
@@ -70,7 +72,7 @@ class BuildEstimateCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            '请求数按一次 API 调用计；按任务模式下，总请求数已包含每任务轮次。',
+            '按请求模式下任务数等于请求数；按任务模式下每个多轮任务计为 1 个任务。',
             style: TextStyle(
               fontSize: 10.5,
               height: 1.45,
