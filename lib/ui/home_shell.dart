@@ -316,13 +316,20 @@ class _SidebarSummary extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(
-              value: (plan.budget > 0 ? plan.totalSpend / plan.budget : 0.0)
-                  .clamp(0.0, 1.0),
+              value: plan.cacheHitRate.clamp(0.0, 1.0),
               minHeight: 4,
               backgroundColor: scheme.surfaceContainerHighest.withValues(
                 alpha: 0.7,
               ),
               valueColor: AlwaysStoppedAnimation(scheme.primary),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '缓存命中 ${formatPercent(plan.cacheHitRate, decimals: 0)}',
+            style: TextStyle(
+              fontSize: 9.5,
+              color: scheme.onSurface.withValues(alpha: 0.45),
             ),
           ),
         ],
