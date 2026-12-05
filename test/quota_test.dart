@@ -42,8 +42,25 @@ void main() {
     expect(quota.windows[2].tokens, closeTo(60 / 0.0014 * 1100, 1e-3));
   });
 
-  test('模型专属额度优先于套餐默认额度', () {
-    final withAllowance = model.copyWith(
+  test('套餐限额始终按美元计算，不受展示币种影响', () {
+    final usd = computeQuota(
+      model: model,
+      config: config(),
+      plan: PlanConfig.go,
+    );
+    final cny = computeQuota(
+      model: model,
+      config: config().copyWith(currency: Currency.cny),
+      plan: PlanConfig.go,
+    );
+
+    expect(cny.unit.cost, closeTo(usd.unit.cost, 1e-12));
+    expect(cny.breakEvenUnits, closeTo(usd.breakEvenUnits, 1e-9));
+    expect(cny.breakEvenTokens, closeTo(usd.breakEvenTokens, 1e-6));
+    expect(cny.windows[2].tokens, closeTo(usd.windows[2].tokens, 1e-6));
+  });
+
+  test('模型专属额度优先于套餐默认额度', () {    final withAllowance = model.copyWith(
       goAllowance: 100,
       goPlusAllowance: 200,
     );

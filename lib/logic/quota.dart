@@ -62,7 +62,9 @@ QuotaEstimate computeQuota({
   required PlanConfig plan,
 }) {
   final allowance = modelAllowance(model, plan);
-  final unit = estimateUnit(model, config);
+  // 套餐额度、月费和回本点都以美元计价，因此单价也必须按美元计算，
+  // 不能跟随界面展示币种，否则人民币模式下会整体偏差一个汇率。
+  final unit = estimateUnit(model, config.copyWith(currency: Currency.usd));
   final valueMultiplier = plan.price > 0 ? allowance / plan.price : 0.0;
   final breakEvenUnits = plan.price > 0 && unit.cost > 0
       ? plan.price / unit.cost
