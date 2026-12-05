@@ -20,6 +20,7 @@ class ModelUsage {
   final double cacheWriteCost;
   final double missCost;
   final double outputCost;
+  final bool longContext;
 
   const ModelUsage({
     required this.model,
@@ -37,6 +38,7 @@ class ModelUsage {
     required this.cacheWriteCost,
     required this.missCost,
     required this.outputCost,
+    this.longContext = false,
   });
 }
 
@@ -73,11 +75,11 @@ class PlanResult {
 
   bool get isEmpty => usages.isEmpty || totalTokens <= 0;
 
-  double get cacheHitRate =>
-      totalInput <= 0 ? 0 : totalCached / totalInput;
+  double get cacheHitRate => totalInput <= 0 ? 0 : totalCached / totalInput;
 
   /// 每个模型平均每条请求的 token 数（用于展示）。
-  double get tokensPerRequest => totalRequests <= 0 ? 0 : totalTokens / totalRequests;
+  double get tokensPerRequest =>
+      totalRequests <= 0 ? 0 : totalTokens / totalRequests;
 }
 
 /// 价格系数：峰谷时段加权后，再应用模型倍率。
@@ -90,12 +92,25 @@ double priceScale(ModelSpec model, PlannerConfig config) {
   return timeFactor * model.priceMultiplier;
 }
 
+double _requestInput(PlannerConfig config) =>
+    math.max(1.0, config.inputPerRequest);
+
+/// 当前请求大小下，模型实际使用的价目表（含长上下文档位）。
+TokenPricing resolvedPricing(ModelSpec model, PlannerConfig config) =>
+    model.pricingFor(config.currency, inputTokens: _requestInput(config));
+
+/// 当前请求是否触发模型的长上下文档位。
+bool usesLongContextPricing(ModelSpec model, PlannerConfig config) =>
+    model.usesLongContext(_requestInput(config));
+
 /// 有效输入单价（把缓存命中率折算进去），单位：币种 / 百万 token。
 double effectiveInputUnit(ModelSpec model, PlannerConfig config) {
-  final pricing = model.pricingFor(config.currency);
+  final pricing = resolvedPricing(model, config);
   final scale = priceScale(model, config);
   final cachePrice = pricing.cacheInput * scale;
-  final cacheWritePrice = pricing.cacheWrite * scale;
+  final cacheWritePrice =
+      pricing.writePrice(extended: config.cacheTtl == CacheTtl.extended) *
+      scale;
   final inputPrice = pricing.input * scale;
   final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
   final missUnit = (1 - writeShare) * inputPrice + writeShare * cacheWritePrice;
@@ -108,7 +123,7 @@ double effectiveUnitCost(ModelSpec model, PlannerConfig config) {
   final input = math.max(1.0, config.inputPerRequest);
   final output = math.max(0.0, config.outputPerRequest);
   final total = input + output;
-  final pricing = model.pricingFor(config.currency);
+  final pricing = resolvedPricing(model, config);
   final outputPrice = pricing.output * priceScale(model, config);
   return (input * effectiveInputUnit(model, config) + output * outputPrice) /
       total;
@@ -131,8 +146,7 @@ PlanResult computePlan({
   final cacheRate = config.cacheHitRate.clamp(0.0, 1.0);
 
   final base = byId[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
-  final baseUnit =
-      base == null ? 0.0 : effectiveUnitCost(base, config);
+  final baseUnit = base == null ? 0.0 : effectiveUnitCost(base, config);
 
   final shares = <String, double>{};
   final unitCosts = <String, double>{};
@@ -166,10 +180,12 @@ PlanResult computePlan({
     final inputTokens = tokens * (inputPerRequest / perRequest);
     final cachedTokens = inputTokens * cacheRate;
     final outputTokens = tokens * (outputPerRequest / perRequest);
-    final pricing = model.pricingFor(config.currency);
+    final pricing = resolvedPricing(model, config);
     final scale = priceScale(model, config);
     final cachePrice = pricing.cacheInput * scale;
-    final cacheWritePrice = pricing.cacheWrite * scale;
+    final cacheWritePrice =
+        pricing.writePrice(extended: config.cacheTtl == CacheTtl.extended) *
+        scale;
     final inputPrice = pricing.input * scale;
     final outputPrice = pricing.output * scale;
     final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
@@ -181,23 +197,26 @@ PlanResult computePlan({
         (inputTokens - cachedTokens - writeTokens) * inputPrice / 1e6;
     final outputCost = outputTokens * outputPrice / 1e6;
 
-    usages.add(ModelUsage(
-      model: model,
-      share: share,
-      spend: cacheCost + cacheWriteCost + missCost + outputCost,
-      requests: requests,
-      inputTokens: inputTokens,
-      cachedInputTokens: cachedTokens,
-      uncachedInputTokens: inputTokens - cachedTokens,
-      outputTokens: outputTokens,
-      totalTokens: tokens,
-      unitCostPerMillion: unitCost,
-      multiplier: baseUnit > 0 ? unitCost / baseUnit : 1,
-      cacheCost: cacheCost,
-      cacheWriteCost: cacheWriteCost,
-      missCost: missCost,
-      outputCost: outputCost,
-    ));
+    usages.add(
+      ModelUsage(
+        model: model,
+        share: share,
+        spend: cacheCost + cacheWriteCost + missCost + outputCost,
+        requests: requests,
+        inputTokens: inputTokens,
+        cachedInputTokens: cachedTokens,
+        uncachedInputTokens: inputTokens - cachedTokens,
+        outputTokens: outputTokens,
+        totalTokens: tokens,
+        unitCostPerMillion: unitCost,
+        multiplier: baseUnit > 0 ? unitCost / baseUnit : 1,
+        cacheCost: cacheCost,
+        cacheWriteCost: cacheWriteCost,
+        missCost: missCost,
+        outputCost: outputCost,
+        longContext: usesLongContextPricing(model, config),
+      ),
+    );
   }
 
   double sum(double Function(ModelUsage) selector) =>
@@ -214,8 +233,8 @@ PlanResult computePlan({
   final cacheSavings = <double>[
     for (final usage in usages)
       usage.cachedInputTokens *
-          (usage.model.pricingFor(config.currency).input -
-              usage.model.pricingFor(config.currency).cacheInput) *
+          (resolvedPricing(usage.model, config).input -
+              resolvedPricing(usage.model, config).cacheInput) *
           priceScale(usage.model, config) /
           1e6,
   ].fold<double>(0, (a, b) => a + b);

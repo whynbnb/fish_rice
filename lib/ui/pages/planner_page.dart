@@ -107,15 +107,13 @@ class _Header extends StatelessWidget {
                   Text(
                     '用量规划',
                     style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          fontSize: wide ? 32 : 27,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.8,
-                        ),
+                      fontSize: wide ? 32 : 27,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.8,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  const InfoHint(
-                    message: '设定预算与缓存率，算出这条大肥鱼还能吃掉多少米饭。',
-                  ),
+                  const InfoHint(message: '设定预算与缓存率，算出这条大肥鱼还能吃掉多少米饭。'),
                   const SizedBox(width: 8),
                   const Pill(
                     text: 'token plan',
@@ -157,19 +155,11 @@ class _BudgetCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
-                child: const SectionHeader(title: '目标预算'),
-              ),
+              Expanded(child: const SectionHeader(title: '目标预算')),
               SegmentedButton<Currency>(
                 segments: const [
-                  ButtonSegment(
-                    value: Currency.usd,
-                    label: Text('USD'),
-                  ),
-                  ButtonSegment(
-                    value: Currency.cny,
-                    label: Text('CNY'),
-                  ),
+                  ButtonSegment(value: Currency.usd, label: Text('USD')),
+                  ButtonSegment(value: Currency.cny, label: Text('CNY')),
                 ],
                 selected: {config.currency},
                 showSelectedIcon: false,
@@ -208,9 +198,8 @@ class _BudgetCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '周期',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w500),
                 ),
               ),
               SegmentedButton<int>(
@@ -231,9 +220,9 @@ class _BudgetCard extends StatelessWidget {
             Text(
               '每天预算约 ${formatMoney(config.budget / config.periodDays, config.currency)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
-                    color: scheme.onSurface.withValues(alpha: 0.45),
-                  ),
+                fontSize: 11.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
             ),
           ],
         ],
@@ -251,10 +240,9 @@ class _ParamsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = state.config;
     final scheme = Theme.of(context).colorScheme;
-    final currentProfileId =
-        callProfileById(config.profileId) == null
-            ? kCustomProfileId
-            : config.profileId;
+    final currentProfileId = callProfileById(config.profileId) == null
+        ? kCustomProfileId
+        : config.profileId;
     final input = config.inputPerRequest;
     final output = config.outputPerRequest;
     final ratio = output <= 0 ? 0.0 : input / output;
@@ -314,8 +302,7 @@ class _ParamsCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const InfoHint(
-                message:
-                    '预设来自 opencode 的限额假设与 2026 年 10 月 coding agent 统计；选择后仍可手动调整，调整后显示为自定义。',
+                message: '预设来自 opencode 的限额假设与 2026 年 10 月 coding agent 统计；选择后仍可手动调整，调整后显示为自定义。',
               ),
             ],
           ),
@@ -339,6 +326,37 @@ class _ParamsCard extends StatelessWidget {
             divisions: 20,
             onChanged: state.setCacheWriteShare,
             info: '未命中的输入里有多大比例写入缓存，按 cache write 价格计费；不确定时保持 0。',
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      '缓存写入 TTL',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        color: scheme.onSurface.withValues(alpha: 0.62),
+                      ),
+                    ),
+                    const InfoHint(
+                      message:
+                          '短时对应 5 / 30 分钟，长时对应 1 / 12 小时；只有模型库配置了长时写入价时才会生效。',
+                    ),
+                  ],
+                ),
+              ),
+              SegmentedButton<CacheTtl>(
+                segments: const [
+                  ButtonSegment(value: CacheTtl.standard, label: Text('短时')),
+                  ButtonSegment(value: CacheTtl.extended, label: Text('长时')),
+                ],
+                selected: {config.cacheTtl},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    state.setCacheTtl(selection.first),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Row(
@@ -366,10 +384,18 @@ class _ParamsCard extends StatelessWidget {
           Text(
             '每条请求约 ${formatTokens(input + output)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11.5,
-                  color: scheme.onSurface.withValues(alpha: 0.45),
-                ),
+              fontSize: 11.5,
+              color: scheme.onSurface.withValues(alpha: 0.45),
+            ),
           ),
+          if (state.plan.usages.any((usage) => usage.longContext)) ...[
+            const SizedBox(height: 8),
+            Pill(
+              text: '当前输入已进入长上下文档位',
+              color: scheme.tertiary,
+              icon: Icons.stacked_line_chart_rounded,
+            ),
+          ],
           const SizedBox(height: 14),
           LabeledSlider(
             label: '峰时占比',
@@ -414,8 +440,10 @@ class _MixCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final config = state.config;
     final entries = config.mix;
-    final totalWeight =
-        entries.fold<double>(0, (sum, entry) => sum + entry.weight);
+    final totalWeight = entries.fold<double>(
+      0,
+      (sum, entry) => sum + entry.weight,
+    );
     final available = [
       for (final model in state.visibleModels)
         if (!entries.any((entry) => entry.modelId == model.id)) model,
@@ -436,14 +464,8 @@ class _MixCard extends StatelessWidget {
               ),
               SegmentedButton<MixMode>(
                 segments: const [
-                  ButtonSegment(
-                    value: MixMode.budgetShare,
-                    label: Text('预算'),
-                  ),
-                  ButtonSegment(
-                    value: MixMode.usageShare,
-                    label: Text('用量'),
-                  ),
+                  ButtonSegment(value: MixMode.budgetShare, label: Text('预算')),
+                  ButtonSegment(value: MixMode.usageShare, label: Text('用量')),
                 ],
                 selected: {config.mixMode},
                 showSelectedIcon: false,
@@ -457,11 +479,7 @@ class _MixCard extends StatelessWidget {
             const EmptyHint(message: '还没有选择模型，先加一个吧')
           else
             for (final entry in entries) ...[
-              _MixRow(
-                state: state,
-                entry: entry,
-                totalWeight: totalWeight,
-              ),
+              _MixRow(state: state, entry: entry, totalWeight: totalWeight),
               const SizedBox(height: 12),
             ],
           const SizedBox(height: 4),
@@ -519,8 +537,10 @@ class _MixCard extends StatelessWidget {
                 leading: Container(
                   width: 10,
                   height: 10,
-                  decoration:
-                      BoxDecoration(color: color, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: color,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 title: Text(
                   model.name,
@@ -577,9 +597,7 @@ class _MixRow extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest.withValues(alpha: 0.28),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: Column(
         children: [
@@ -649,8 +667,7 @@ class _MixRow extends StatelessWidget {
                 ),
               ),
               const InfoHint(
-                message:
-                    '当前模型的价格倍率，支持小数、整数和分数，例如 0.8、2、3/4；会同步到模型库，不影响其他模型。',
+                message: '当前模型的价格倍率，支持小数、整数和分数，例如 0.8、2、3/4；会同步到模型库，不影响其他模型。',
               ),
               const Spacer(),
               if (model.priceMultiplier != 1)
@@ -728,17 +745,16 @@ class _MultiplierFieldState extends State<_MultiplierField> {
 
   String _text(double value) {
     final text = value.toStringAsFixed(4);
-    return text
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
   void _sync() {
     final text = _text(widget.value);
     if (_controller.text != text) {
       _controller.text = text;
-      _controller.selection =
-          TextSelection.collapsed(offset: _controller.text.length);
+      _controller.selection = TextSelection.collapsed(
+        offset: _controller.text.length,
+      );
     }
   }
 

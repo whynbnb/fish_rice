@@ -11,11 +11,7 @@ class PlanResultCard extends StatelessWidget {
   final AppState state;
   final PlanResult plan;
 
-  const PlanResultCard({
-    super.key,
-    required this.state,
-    required this.plan,
-  });
+  const PlanResultCard({super.key, required this.state, required this.plan});
 
   @override
   Widget build(BuildContext context) {
@@ -39,23 +35,24 @@ class PlanResultCard extends StatelessWidget {
     }
 
     final cacheCost = plan.usages.fold<double>(0, (s, u) => s + u.cacheCost);
-    final writeCost =
-        plan.usages.fold<double>(0, (s, u) => s + u.cacheWriteCost);
+    final writeCost = plan.usages.fold<double>(
+      0,
+      (s, u) => s + u.cacheWriteCost,
+    );
     final missCost = plan.usages.fold<double>(0, (s, u) => s + u.missCost);
     final outputCost = plan.usages.fold<double>(0, (s, u) => s + u.outputCost);
     final totalCost = cacheCost + writeCost + missCost + outputCost;
     final costParts = [
       _CostPart('缓存输入', cacheCost, const Color(0xFF4FD1C5)),
-      if (writeCost > 0)
-        _CostPart('缓存写入', writeCost, const Color(0xFFB08CFF)),
+      if (writeCost > 0) _CostPart('缓存写入', writeCost, const Color(0xFFB08CFF)),
       _CostPart('未命中输入', missCost, const Color(0xFF8AA4FF)),
       _CostPart('输出', outputCost, AppColors.orange),
     ];
     final periodLabel = config.periodDays <= 0
         ? '一次性'
         : config.periodDays == 7
-            ? '每周额度'
-            : '每月额度';
+        ? '每周额度'
+        : '每月额度';
 
     return Container(
       decoration: BoxDecoration(
@@ -99,9 +96,8 @@ class PlanResultCard extends StatelessWidget {
                 child: IconButton(
                   onPressed: () {
                     final name = state.saveCurrentScenario();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('已保存方案：$name')),
-                    );
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text('已保存方案：$name')));
                   },
                   icon: Icon(
                     Icons.bookmark_add_outlined,
@@ -112,8 +108,10 @@ class PlanResultCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(9),
@@ -213,10 +211,7 @@ class PlanResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.10),
-          ),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.10)),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -241,10 +236,7 @@ class PlanResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          _CostBar(
-            parts: costParts,
-            total: totalCost,
-          ),
+          _CostBar(parts: costParts, total: totalCost),
           const SizedBox(height: 12),
           Wrap(
             spacing: 16,
@@ -302,10 +294,7 @@ class PlanResultCard extends StatelessWidget {
                 _VerticalRule(color: Colors.white.withValues(alpha: 0.12)),
                 _FooterStat(
                   label: '混合单价 / 1M',
-                  value: formatUnitPrice(
-                    plan.blendedUnitCost,
-                    config.currency,
-                  ),
+                  value: formatUnitPrice(plan.blendedUnitCost, config.currency),
                 ),
                 _VerticalRule(color: Colors.white.withValues(alpha: 0.12)),
                 _FooterStat(
@@ -519,11 +508,7 @@ class PlanBreakdownCard extends StatelessWidget {
   final AppState state;
   final PlanResult plan;
 
-  const PlanBreakdownCard({
-    super.key,
-    required this.state,
-    required this.plan,
-  });
+  const PlanBreakdownCard({super.key, required this.state, required this.plan});
 
   @override
   Widget build(BuildContext context) {
@@ -552,8 +537,7 @@ class PlanBreakdownCard extends StatelessWidget {
               currency: state.config.currency,
               totalTokens: plan.totalTokens,
             ),
-            if (i != plan.usages.length - 1)
-              const SizedBox(height: 14),
+            if (i != plan.usages.length - 1) const SizedBox(height: 14),
           ],
           const SizedBox(height: 16),
           Divider(color: scheme.outlineVariant.withValues(alpha: 0.5)),
@@ -562,9 +546,8 @@ class PlanBreakdownCard extends StatelessWidget {
             children: [
               Text(
                 '合计',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurface.withValues(alpha: 0.5),
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.5)),
               ),
               const Spacer(),
               Text(
@@ -601,8 +584,7 @@ class _UsageRow extends StatelessWidget {
       usage.model.colorIndex,
       Theme.of(context).brightness,
     );
-    final tokenShare =
-        totalTokens <= 0 ? 0.0 : usage.totalTokens / totalTokens;
+    final tokenShare = totalTokens <= 0 ? 0.0 : usage.totalTokens / totalTokens;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,10 +607,11 @@ class _UsageRow extends StatelessWidget {
                 ),
               ),
             ),
-            Pill(
-              text: formatMultiplier(usage.multiplier),
-              color: color,
-            ),
+            Pill(text: formatMultiplier(usage.multiplier), color: color),
+            if (usage.longContext) ...[
+              const SizedBox(width: 6),
+              Pill(text: '长上下文', color: scheme.tertiary, outlined: true),
+            ],
             const SizedBox(width: 8),
             Text(
               formatTokens(usage.totalTokens),
@@ -646,8 +629,9 @@ class _UsageRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: tokenShare.clamp(0.0, 1.0),
             minHeight: 6,
-            backgroundColor:
-                scheme.surfaceContainerHighest.withValues(alpha: 0.8),
+            backgroundColor: scheme.surfaceContainerHighest.withValues(
+              alpha: 0.8,
+            ),
             valueColor: AlwaysStoppedAnimation(color),
           ),
         ),

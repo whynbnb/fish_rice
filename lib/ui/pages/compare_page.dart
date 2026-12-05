@@ -31,10 +31,10 @@ class ComparePage extends StatelessWidget {
       if (result.usages.isEmpty) continue;
       entries.add(_CompareEntry(model: model, result: result));
     }
-    entries.sort((a, b) => b.result.totalTokens.compareTo(a.result.totalTokens));
-    final maxTokens = entries.isEmpty
-        ? 0.0
-        : entries.first.result.totalTokens;
+    entries.sort(
+      (a, b) => b.result.totalTokens.compareTo(a.result.totalTokens),
+    );
+    final maxTokens = entries.isEmpty ? 0.0 : entries.first.result.totalTokens;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -52,10 +52,10 @@ class ComparePage extends StatelessWidget {
               Text(
                 '模型对比',
                 style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontSize: MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.8,
-                    ),
+                  fontSize: MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.8,
+                ),
               ),
               const SizedBox(height: 20),
               _ParamSummary(state: state),
@@ -85,17 +85,13 @@ class ComparePage extends StatelessWidget {
                           maxTokens: maxTokens,
                           currency: config.currency,
                         ),
-                        if (i != entries.length - 1)
-                          const SizedBox(height: 18),
+                        if (i != entries.length - 1) const SizedBox(height: 18),
                       ],
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              _PriceTable(
-                entries: entries,
-                config: config,
-              ),
+              _PriceTable(entries: entries, config: config),
               const SizedBox(height: 16),
               _ReverseCard(state: state),
             ],
@@ -126,9 +122,10 @@ class _ParamSummary extends StatelessWidget {
       ('预算', formatMoney(config.budget, config.currency)),
       ('币种', config.currency.code),
       ('缓存率', formatPercent(config.cacheHitRate, decimals: 0)),
+      ('缓存 TTL', config.cacheTtl.label),
       (
         '输入 / 输出',
-        '${formatTokens(config.inputPerRequest)} / ${formatTokens(config.outputPerRequest)}'
+        '${formatTokens(config.inputPerRequest)} / ${formatTokens(config.outputPerRequest)}',
       ),
       ('峰时', formatPercent(config.peakShare, decimals: 0)),
     ];
@@ -198,8 +195,10 @@ class _CompareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final usage = entry.result.usages.first;
-    final color =
-        AppColors.modelColor(entry.model.colorIndex, Theme.of(context).brightness);
+    final color = AppColors.modelColor(
+      entry.model.colorIndex,
+      Theme.of(context).brightness,
+    );
     final factor = maxTokens <= 0
         ? 0.0
         : (usage.totalTokens / maxTokens).clamp(0.015, 1.0);
@@ -234,6 +233,15 @@ class _CompareRow extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 10),
+            if (usage.longContext)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: Pill(
+                  text: '长上下文',
+                  color: scheme.tertiary,
+                  outlined: true,
+                ),
+              ),
             Pill(
               text: '${formatMultiplier(usage.multiplier)} DS',
               color: color,
@@ -258,8 +266,9 @@ class _CompareRow extends StatelessWidget {
               children: [
                 Positioned.fill(
                   child: Container(
-                    color:
-                        scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+                    color: scheme.surfaceContainerHighest.withValues(
+                      alpha: 0.7,
+                    ),
                   ),
                 ),
                 Align(
@@ -362,7 +371,10 @@ class _PriceHeaderRow extends StatelessWidget {
     );
     return Row(
       children: [
-        const Expanded(flex: 4, child: Text('模型', style: TextStyle(fontSize: 10))),
+        const Expanded(
+          flex: 4,
+          child: Text('模型', style: TextStyle(fontSize: 10)),
+        ),
         Expanded(
           flex: 2,
           child: Text('缓存输入', style: style, textAlign: TextAlign.right),
@@ -392,10 +404,12 @@ class _PriceDataRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pricing = entry.model.pricingFor(config.currency);
+    final pricing = resolvedPricing(entry.model, config);
     final usage = entry.result.usages.first;
-    final color =
-        AppColors.modelColor(entry.model.colorIndex, Theme.of(context).brightness);
+    final color = AppColors.modelColor(
+      entry.model.colorIndex,
+      Theme.of(context).brightness,
+    );
     final cellStyle = const TextStyle(
       fontSize: 11.5,
       fontFeatures: [FontFeature.tabularFigures()],
@@ -571,8 +585,7 @@ class _ReverseCardState extends State<_ReverseCard> {
             ),
             if (i != rows.length - 1) const SizedBox(height: 10),
           ],
-          if (rows.isEmpty)
-            const EmptyHint(message: '没有可计算的模型'),
+          if (rows.isEmpty) const EmptyHint(message: '没有可计算的模型'),
         ],
       ),
     );

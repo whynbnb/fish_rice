@@ -16,10 +16,7 @@ class ExchangeRule {
   /// 换算后保留的小数位。
   final int decimals;
 
-  const ExchangeRule({
-    this.rate = deepSeekAnchor,
-    this.decimals = 4,
-  });
+  const ExchangeRule({this.rate = deepSeekAnchor, this.decimals = 4});
 
   static const List<double> presets = [
     6.6667, // DeepSeek Flash：¥1 ÷ $0.15
@@ -35,21 +32,19 @@ class ExchangeRule {
   }
 
   TokenPricing convertPricing(TokenPricing usd) => TokenPricing(
-        cacheInput: convert(usd.cacheInput),
-        cacheWrite: convert(usd.cacheWrite),
-        input: convert(usd.input),
-        output: convert(usd.output),
-      );
+    cacheInput: convert(usd.cacheInput),
+    cacheWrite: convert(usd.cacheWrite),
+    cacheWriteLong: convert(usd.cacheWriteLong),
+    input: convert(usd.input),
+    output: convert(usd.output),
+  );
 
   ExchangeRule copyWith({double? rate, int? decimals}) => ExchangeRule(
-        rate: rate ?? this.rate,
-        decimals: decimals ?? this.decimals,
-      );
+    rate: rate ?? this.rate,
+    decimals: decimals ?? this.decimals,
+  );
 
-  Map<String, dynamic> toJson() => {
-        'rate': rate,
-        'decimals': decimals,
-      };
+  Map<String, dynamic> toJson() => {'rate': rate, 'decimals': decimals};
 
   factory ExchangeRule.fromJson(Map<String, dynamic> json) {
     final rate = (json['rate'] as num?)?.toDouble() ?? deepSeekAnchor;

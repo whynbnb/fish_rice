@@ -29,12 +29,13 @@ class _ModelsPageState extends State<ModelsPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final base = state.modelById(kBaseModelId) ??
+    final base =
+        state.modelById(kBaseModelId) ??
         (state.models.isNotEmpty ? state.models.first : null);
-    final baseUnit =
-        base == null ? 0.0 : effectiveUnitCost(base, state.config);
-    final channelFilter =
-        state.channelById(_channelFilter ?? '') == null ? null : _channelFilter;
+    final baseUnit = base == null ? 0.0 : effectiveUnitCost(base, state.config);
+    final channelFilter = state.channelById(_channelFilter ?? '') == null
+        ? null
+        : _channelFilter;
     final models = [
       for (final model in state.models)
         if ((channelFilter == null || model.channelId == channelFilter) &&
@@ -69,14 +70,12 @@ class _ModelsPageState extends State<ModelsPage> {
                           children: [
                             Text(
                               '模型库',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .displaySmall
+                              style: Theme.of(context).textTheme.displaySmall
                                   ?.copyWith(
                                     fontSize:
                                         MediaQuery.sizeOf(context).width > 700
-                                            ? 32
-                                            : 27,
+                                        ? 32
+                                        : 27,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.8,
                                   ),
@@ -324,10 +323,7 @@ class _ModelsPageState extends State<ModelsPage> {
   void _openEditor(BuildContext context, [ModelSpec? model]) {
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => ModelEditorDialog(
-        state: state,
-        model: model,
-      ),
+      builder: (dialogContext) => ModelEditorDialog(state: state, model: model),
     );
   }
 }
@@ -404,8 +400,7 @@ class _ModelCard extends StatelessWidget {
                   color: AppColors.whale,
                   icon: Icons.anchor_rounded,
                 ),
-              if (model.hidden)
-                const Pill(text: '已隐藏', outlined: true),
+              if (model.hidden) const Pill(text: '已隐藏', outlined: true),
               IconButton(
                 onPressed: () => state.toggleModelVisibility(model.id),
                 icon: Icon(
@@ -417,10 +412,7 @@ class _ModelCard extends StatelessWidget {
                 tooltip: model.hidden ? '显示模型' : '隐藏模型',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 30,
-                  minHeight: 30,
-                ),
+                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
               ),
               PopupMenuButton<String>(
                 tooltip: '操作',
@@ -496,16 +488,27 @@ class _ModelCard extends StatelessWidget {
                     ),
                     if (model.offPeakMultiplier != 1)
                       Pill(
-                        text:
-                            '谷时 ${formatMultiplier(model.offPeakMultiplier)}',
+                        text: '谷时 ${formatMultiplier(model.offPeakMultiplier)}',
                         color: scheme.primary,
                         outlined: true,
                       ),
                     if (model.priceMultiplier != 1)
                       Pill(
-                        text:
-                            '倍率 ${formatMultiplier(model.priceMultiplier)}',
+                        text: '倍率 ${formatMultiplier(model.priceMultiplier)}',
                         color: scheme.secondary,
+                      ),
+                    if (model.longContextTier?.isActive ?? false)
+                      Pill(
+                        text: _longContextLabel(model.longContextTier!),
+                        color: scheme.tertiary,
+                        outlined: true,
+                      ),
+                    if (pricing.cacheWriteLong > 0)
+                      Pill(
+                        text:
+                            '长时写入 ${formatUnitPrice(pricing.cacheWriteLong, currency)}',
+                        color: const Color(0xFFB08CFF),
+                        outlined: true,
                       ),
                   ],
                 ),
@@ -538,6 +541,25 @@ class _ModelCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _longContextLabel(LongContextTier tier) {
+    final threshold = '≥${formatTokens(tier.threshold)}';
+    if (tier.inputMultiplier == tier.outputMultiplier &&
+        tier.outputMultiplier == tier.cacheMultiplier) {
+      return '长上下文 $threshold · ${formatMultiplier(tier.inputMultiplier)}';
+    }
+    final parts = <String>[];
+    if (tier.inputMultiplier != 1) {
+      parts.add('输入 ${formatMultiplier(tier.inputMultiplier)}');
+    }
+    if (tier.outputMultiplier != 1) {
+      parts.add('输出 ${formatMultiplier(tier.outputMultiplier)}');
+    }
+    if (tier.cacheMultiplier != 1) {
+      parts.add('缓存 ${formatMultiplier(tier.cacheMultiplier)}');
+    }
+    return '长上下文 $threshold · ${parts.join(' / ')}';
   }
 
   void _confirmDelete(BuildContext context) {
@@ -589,8 +611,10 @@ class _PriceCell extends StatelessWidget {
             Container(
               width: 5,
               height: 5,
-              decoration:
-                  BoxDecoration(color: highlight, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: highlight,
+                shape: BoxShape.circle,
+              ),
             ),
             const SizedBox(width: 5),
             Text(
@@ -621,11 +645,7 @@ class ModelEditorDialog extends StatefulWidget {
   final AppState state;
   final ModelSpec? model;
 
-  const ModelEditorDialog({
-    super.key,
-    required this.state,
-    this.model,
-  });
+  const ModelEditorDialog({super.key, required this.state, this.model});
 
   @override
   State<ModelEditorDialog> createState() => _ModelEditorDialogState();
@@ -643,6 +663,12 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _usdWrite;
   late final TextEditingController _usdInput;
   late final TextEditingController _usdOutput;
+  late final TextEditingController _cnyWriteLong;
+  late final TextEditingController _usdWriteLong;
+  late final TextEditingController _longThreshold;
+  late final TextEditingController _longInput;
+  late final TextEditingController _longOutput;
+  late final TextEditingController _longCache;
   late final TextEditingController _peak;
   late final TextEditingController _offPeak;
   late final TextEditingController _multiplier;
@@ -666,6 +692,25 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     _usdWrite = TextEditingController(text: _fmt(usd.cacheWrite));
     _usdInput = TextEditingController(text: _fmt(usd.input));
     _usdOutput = TextEditingController(text: _fmt(usd.output));
+    _cnyWriteLong = TextEditingController(
+      text: cny.cacheWriteLong > 0 ? _fmt(cny.cacheWriteLong) : '',
+    );
+    _usdWriteLong = TextEditingController(
+      text: usd.cacheWriteLong > 0 ? _fmt(usd.cacheWriteLong) : '',
+    );
+    final tier = model?.longContextTier;
+    _longThreshold = TextEditingController(
+      text: tier != null && tier.threshold > 0 ? _fmt(tier.threshold) : '',
+    );
+    _longInput = TextEditingController(
+      text: tier != null ? _fmtMultiplier(tier.inputMultiplier) : '1',
+    );
+    _longOutput = TextEditingController(
+      text: tier != null ? _fmtMultiplier(tier.outputMultiplier) : '1',
+    );
+    _longCache = TextEditingController(
+      text: tier != null ? _fmtMultiplier(tier.cacheMultiplier) : '1',
+    );
     _channelId = widget.state.channelById(model?.channelId ?? '') != null
         ? model!.channelId
         : kDefaultChannelId;
@@ -688,9 +733,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
 
   String _fmtMultiplier(double value) {
     final text = value.toStringAsFixed(4);
-    return text
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
   double _parse(TextEditingController controller) {
@@ -717,6 +760,12 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _usdWrite,
       _usdInput,
       _usdOutput,
+      _cnyWriteLong,
+      _usdWriteLong,
+      _longThreshold,
+      _longInput,
+      _longOutput,
+      _longCache,
       _peak,
       _offPeak,
       _multiplier,
@@ -767,8 +816,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                   children: [
                     TextField(
                       controller: _name,
-                      decoration:
-                          const InputDecoration(labelText: '模型名称 *'),
+                      decoration: const InputDecoration(labelText: '模型名称 *'),
                     ),
                     const SizedBox(height: 10),
                     Row(
@@ -776,8 +824,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         Expanded(
                           child: TextField(
                             controller: _vendor,
-                            decoration:
-                                const InputDecoration(labelText: '厂商'),
+                            decoration: const InputDecoration(labelText: '厂商'),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -785,8 +832,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                           child: DropdownButtonFormField<String>(
                             initialValue: _channelId,
                             isExpanded: true,
-                            decoration:
-                                const InputDecoration(labelText: '渠道'),
+                            decoration: const InputDecoration(labelText: '渠道'),
                             items: [
                               for (final channel in widget.state.channels)
                                 DropdownMenuItem(
@@ -843,8 +889,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                             '按 DeepSeek 倍率快速填写',
                             style: TextStyle(
                               fontSize: 11,
-                              color:
-                                  scheme.onSurface.withValues(alpha: 0.55),
+                              color: scheme.onSurface.withValues(alpha: 0.55),
                             ),
                           ),
                         ),
@@ -908,13 +953,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(
-                          child: _priceField(_cnyCache, '缓存输入'),
-                        ),
+                        Expanded(child: _priceField(_cnyCache, '缓存输入')),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: _priceField(_cnyWrite, '缓存写入'),
-                        ),
+                        Expanded(child: _priceField(_cnyWrite, '缓存写入')),
                         const SizedBox(width: 6),
                         Expanded(child: _priceField(_cnyInput, '输入')),
                         const SizedBox(width: 6),
@@ -930,17 +971,74 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        Expanded(
-                          child: _priceField(_usdCache, '缓存输入'),
-                        ),
+                        Expanded(child: _priceField(_usdCache, '缓存输入')),
                         const SizedBox(width: 6),
-                        Expanded(
-                          child: _priceField(_usdWrite, '缓存写入'),
-                        ),
+                        Expanded(child: _priceField(_usdWrite, '缓存写入')),
                         const SizedBox(width: 6),
                         Expanded(child: _priceField(_usdInput, '输入')),
                         const SizedBox(width: 6),
                         Expanded(child: _priceField(_usdOutput, '输出')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _SectionLabel(
+                      title: '长时缓存写入',
+                      trailing: '1h / 12h TTL',
+                      color: const Color(0xFFB08CFF),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _priceField(_cnyWriteLong, '人民币 · 可留空'),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(child: _priceField(_usdWriteLong, '美元 · 可留空')),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _SectionLabel(
+                      title: '长上下文阶梯',
+                      trailing: '达到阈值后整条请求按倍率计价',
+                      color: Theme.of(context).colorScheme.tertiary,
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _priceField(
+                            _longThreshold,
+                            '输入阈值',
+                            suffix: 'tokens',
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(
+                            _longInput,
+                            '输入',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(
+                            _longOutput,
+                            '输出',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(
+                            _longCache,
+                            '缓存',
+                            suffix: '×',
+                            allowFraction: true,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -952,7 +1050,6 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         hintText: '例如：1017 版本 / 官方价 / 估算',
                       ),
                     ),
-
                   ],
                 ),
               ),
@@ -995,8 +1092,10 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         labelText: label,
         suffixText: suffix,
         isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 13,
+        ),
       ),
       style: const TextStyle(
         fontSize: 13,
@@ -1008,9 +1107,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
 
   String _fmtPrice(double value) {
     final text = value.toStringAsFixed(6);
-    return text
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
   /// 用美元价格按设置里的汇率规则填写人民币价格。
@@ -1021,21 +1118,24 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _cnyWrite.text = _fmtPrice(rule.convert(_parse(_usdWrite)));
       _cnyInput.text = _fmtPrice(rule.convert(_parse(_usdInput)));
       _cnyOutput.text = _fmtPrice(rule.convert(_parse(_usdOutput)));
+      final longWrite = _parse(_usdWriteLong);
+      if (longWrite > 0) {
+        _cnyWriteLong.text = _fmtPrice(rule.convert(longWrite));
+      }
     });
   }
 
   void _fillFromMultiplier() {
     final state = widget.state;
-    final base = state.modelById(kBaseModelId) ??
+    final base =
+        state.modelById(kBaseModelId) ??
         (state.models.isNotEmpty ? state.models.first : null);
     if (base == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('模型库里没有可作为基准的模型')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('模型库里没有可作为基准的模型')));
       return;
     }
-    final factor =
-        (parseCompactNumber(_factor.text) ?? 2).clamp(0.01, 1000.0);
+    final factor = (parseCompactNumber(_factor.text) ?? 2).clamp(0.01, 1000.0);
     setState(() {
       _cnyCache.text = _fmtPrice(base.cny.cacheInput * factor);
       _cnyWrite.text = _fmtPrice(base.cny.cacheWrite * factor);
@@ -1057,12 +1157,25 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('先给模型起个名字')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('先给模型起个名字')));
       return;
     }
     final peak = parseMultiplier(_peak.text) ?? 2;
+    final longThreshold = parseCompactNumber(_longThreshold.text) ?? 0;
+    final longInput = parseMultiplier(_longInput.text) ?? 1;
+    final longOutput = parseMultiplier(_longOutput.text) ?? 1;
+    final longCache = parseMultiplier(_longCache.text) ?? 1;
+    final tier =
+        longThreshold > 0 &&
+            (longInput != 1 || longOutput != 1 || longCache != 1)
+        ? LongContextTier(
+            threshold: longThreshold,
+            inputMultiplier: longInput,
+            outputMultiplier: longOutput,
+            cacheMultiplier: longCache,
+          )
+        : null;
     final model = ModelSpec(
       id: widget.model?.id ?? widget.state.nextCustomId(),
       name: name,
@@ -1071,22 +1184,26 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       cny: TokenPricing(
         cacheInput: _parse(_cnyCache),
         cacheWrite: _parse(_cnyWrite),
+        cacheWriteLong: _parse(_cnyWriteLong),
         input: _parse(_cnyInput),
         output: _parse(_cnyOutput),
       ),
       usd: TokenPricing(
         cacheInput: _parse(_usdCache),
         cacheWrite: _parse(_usdWrite),
+        cacheWriteLong: _parse(_usdWriteLong),
         input: _parse(_usdInput),
         output: _parse(_usdOutput),
       ),
       peakMultiplier: peak < 1 ? 1 : peak,
-      offPeakMultiplier:
-          ((parseMultiplier(_offPeak.text) ?? 1).clamp(0.0, 10.0)),
+      offPeakMultiplier: ((parseMultiplier(_offPeak.text) ?? 1).clamp(
+        0.0,
+        10.0,
+      )),
       priceMultiplier: _parseMultiplier(_multiplier),
+      longContextTier: tier,
       note: _note.text.trim(),
-      colorIndex:
-          widget.model?.colorIndex ?? widget.state.nextColorIndex(),
+      colorIndex: widget.model?.colorIndex ?? widget.state.nextColorIndex(),
       builtIn: widget.model?.builtIn ?? false,
       hidden: widget.model?.hidden ?? false,
     );
@@ -1128,9 +1245,7 @@ class _SectionLabel extends StatelessWidget {
           trailing,
           style: TextStyle(
             fontSize: 10,
-            color: Theme.of(context)
-                .colorScheme
-                .onSurface
+            color: Theme.of(context).colorScheme.onSurface
                 .withValues(alpha: 0.38),
           ),
         ),

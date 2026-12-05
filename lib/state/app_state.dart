@@ -12,7 +12,7 @@ import '../models/saved_plan.dart';
 import '../services/app_store.dart';
 
 /// 内置模型库的数据版本。升级后会在启动时合并一次新数据。
-const int kCatalogVersion = 3;
+const int kCatalogVersion = 4;
 
 class AppState extends ChangeNotifier {
   AppState(this._store);
@@ -28,9 +28,9 @@ class AppState extends ChangeNotifier {
   bool loaded = false;
 
   List<ModelSpec> get visibleModels => [
-        for (final model in models)
-          if (!model.hidden) model,
-      ];
+    for (final model in models)
+      if (!model.hidden) model,
+  ];
 
   int get hiddenCount => models.where((model) => model.hidden).length;
 
@@ -46,16 +46,13 @@ class AppState extends ChangeNotifier {
       themeMode = _themeFromName(data['theme'] as String?);
       final rawExchange = data['exchange'];
       if (rawExchange is Map) {
-        exchange = ExchangeRule.fromJson(
-          rawExchange.cast<String, dynamic>(),
-        );
+        exchange = ExchangeRule.fromJson(rawExchange.cast<String, dynamic>());
       }
       final rawModels = data['models'];
       if (rawModels is List && rawModels.isNotEmpty) {
         models = [
           for (final item in rawModels)
-            if (item is Map)
-              ModelSpec.fromJson(item.cast<String, dynamic>()),
+            if (item is Map) ModelSpec.fromJson(item.cast<String, dynamic>()),
         ];
       }
       final rawChannels = data['channels'];
@@ -154,6 +151,12 @@ class AppState extends ChangeNotifier {
       profileId: kCustomProfileId,
       cacheWriteShare: value.clamp(0.0, 1.0),
     );
+    _changed();
+  }
+
+  void setCacheTtl(CacheTtl ttl) {
+    if (config.cacheTtl == ttl) return;
+    config = config.copyWith(cacheTtl: ttl);
     _changed();
   }
 
@@ -291,10 +294,8 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  PlanResult scenarioPlan(SavedPlan scenario) => computePlan(
-        config: scenario.config,
-        models: visibleModels,
-      );
+  PlanResult scenarioPlan(SavedPlan scenario) =>
+      computePlan(config: scenario.config, models: visibleModels);
 
   void applyScenario(String id) {
     final index = scenarios.indexWhere((scenario) => scenario.id == id);
@@ -416,9 +417,7 @@ class AppState extends ChangeNotifier {
   void resetCatalog() {
     models = [
       for (final model in defaultModelCopy())
-        model.copyWith(
-          cny: exchange.convertPricing(model.usd),
-        ),
+        model.copyWith(cny: exchange.convertPricing(model.usd)),
     ];
     channels = defaultChannelCopy();
     config = config.copyWith(mix: const []);
