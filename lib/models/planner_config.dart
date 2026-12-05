@@ -78,6 +78,7 @@ class PlannerConfig {
   final bool compactionEnabled;
   final int compactionTurn;
   final double compactedContextTokens;
+  final double reasoningTokensPerTurn;
   final List<MixEntry> mix;
 
   const PlannerConfig({
@@ -103,6 +104,7 @@ class PlannerConfig {
     this.compactionEnabled = false,
     this.compactionTurn = 8,
     this.compactedContextTokens = 8000,
+    this.reasoningTokensPerTurn = 0,
     this.mix = const [],
   });
 
@@ -129,6 +131,7 @@ class PlannerConfig {
     bool? compactionEnabled,
     int? compactionTurn,
     double? compactedContextTokens,
+    double? reasoningTokensPerTurn,
     List<MixEntry>? mix,
   }) => PlannerConfig(
     profileId: profileId ?? this.profileId,
@@ -154,6 +157,8 @@ class PlannerConfig {
     compactionTurn: compactionTurn ?? this.compactionTurn,
     compactedContextTokens:
         compactedContextTokens ?? this.compactedContextTokens,
+    reasoningTokensPerTurn:
+        reasoningTokensPerTurn ?? this.reasoningTokensPerTurn,
     mix: mix ?? this.mix,
   );
 
@@ -180,6 +185,7 @@ class PlannerConfig {
     'compactionEnabled': compactionEnabled,
     'compactionTurn': compactionTurn,
     'compactedContextTokens': compactedContextTokens,
+    'reasoningTokensPerTurn': reasoningTokensPerTurn,
     'mix': [for (final entry in mix) entry.toJson()],
   };
 
@@ -254,6 +260,10 @@ class PlannerConfig {
         json['compactedContextTokens'],
         8000,
       ).clamp(1, 1e7),
+      reasoningTokensPerTurn: _asDouble(
+        json['reasoningTokensPerTurn'],
+        0,
+      ).clamp(0, 1e7),
       mix: mix,
     );
   }

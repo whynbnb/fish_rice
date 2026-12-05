@@ -244,6 +244,11 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setReasoningTokensPerTurn(double value) {
+    config = config.copyWith(reasoningTokensPerTurn: value < 0 ? 0 : value);
+    _changed();
+  }
+
   void setInputPerRequest(double value) {
     config = config.copyWith(
       profileId: kCustomProfileId,

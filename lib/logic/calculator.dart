@@ -237,7 +237,9 @@ _TurnCost _turnCost(
   final writePrice = pricing.writePrice(extended: extended) * scale;
   final inputPrice = pricing.input * scale;
   final outputPrice = pricing.output * scale;
-  final outputTokens = math.max(0.0, config.outputPerRequest);
+  final outputTokens =
+      math.max(0.0, config.outputPerRequest) +
+      math.max(0.0, config.reasoningTokensPerTurn);
   return _TurnCost(
     turn: turn,
     context: context,
@@ -320,7 +322,9 @@ class _UnitProfile {
 /// 计算一个「单位」（一条请求或一个任务）的成本与 token 构成。
 _UnitProfile _profileFor(ModelSpec model, PlannerConfig config) {
   final turns = _turnCosts(model, config);
-  final outputPerTurn = math.max(0.0, config.outputPerRequest);
+  final outputPerTurn =
+      math.max(0.0, config.outputPerRequest) +
+      math.max(0.0, config.reasoningTokensPerTurn);
   double sum(double Function(_TurnCost) selector) =>
       turns.fold<double>(0, (value, turn) => value + selector(turn));
 

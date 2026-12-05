@@ -258,7 +258,9 @@ class _ParamsCard extends StatelessWidget {
     final output = config.outputPerRequest;
     final ratio = output <= 0 ? 0.0 : input / output;
     final taskInput = sessionInputTokens(config);
-    final taskOutput = config.outputPerRequest * config.turnsPerTask;
+    final taskOutput =
+        (config.outputPerRequest + config.reasoningTokensPerTurn) *
+        config.turnsPerTask;
 
     return GlassCard(
       padding: const EdgeInsets.all(22),
@@ -615,13 +617,30 @@ class _ParamsCard extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '每条请求约 ${formatTokens(input + output)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
+              '每条请求约 ${formatTokens(input + output + config.reasoningTokensPerTurn)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 fontSize: 11.5,
                 color: scheme.onSurface.withValues(alpha: 0.45),
               ),
             ),
           ],
+          const SizedBox(height: 10),
+          TokenField(
+            label: config.calcMode == CalcMode.perTask
+                ? '每轮推理 token'
+                : '每请求推理 token',
+            value: config.reasoningTokensPerTurn,
+            icon: Icons.psychology_outlined,
+            onChanged: state.setReasoningTokensPerTurn,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '推理 / thinking token 按输出价计费，已计入输出与总 token。',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 10.5,
+              color: scheme.onSurface.withValues(alpha: 0.4),
+            ),
+          ),
           if (state.plan.usages.any((usage) => usage.longContext)) ...[
             const SizedBox(height: 8),
             Pill(
