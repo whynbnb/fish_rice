@@ -557,3 +557,46 @@ PlanResult computePlan({
         : 1,
   );
 }
+
+/// 缓存率上下波动时的可用 token 区间。
+class TokenRange {
+  final double low;
+  final double mid;
+  final double high;
+  final double delta;
+
+  const TokenRange({
+    required this.low,
+    required this.mid,
+    required this.high,
+    required this.delta,
+  });
+}
+
+TokenRange tokenRange({
+  required PlannerConfig config,
+  required List<ModelSpec> models,
+  double delta = 0.1,
+}) {
+  final safeDelta = delta.abs().clamp(0.0, 1.0);
+  double tokensAt(double offset) {
+    final next = config.copyWith(
+      cacheHitRate: (config.cacheHitRate + offset).clamp(0.0, 1.0),
+      firstTurnCacheHitRate: (config.firstTurnCacheHitRate + offset).clamp(
+        0.0,
+        1.0,
+      ),
+      steadyCacheHitRate: (config.steadyCacheHitRate + offset).clamp(0.0, 1.0),
+    );
+    return computePlan(config: next, models: models).totalTokens;
+  }
+
+  final low = tokensAt(-safeDelta);
+  final high = tokensAt(safeDelta);
+  return TokenRange(
+    low: math.min(low, high),
+    mid: tokensAt(0),
+    high: math.max(low, high),
+    delta: safeDelta,
+  );
+}

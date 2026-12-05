@@ -36,6 +36,7 @@ class PlanResultCard extends StatelessWidget {
     }
 
     final cacheCost = plan.usages.fold<double>(0, (s, u) => s + u.cacheCost);
+    final range = tokenRange(config: config, models: state.visibleModels);
     final writeCost = plan.usages.fold<double>(
       0,
       (s, u) => s + u.cacheWriteCost,
@@ -183,6 +184,15 @@ class PlanResultCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               color: Colors.white.withValues(alpha: 0.62),
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '缓存率 ±${formatPercent(range.delta, decimals: 0)}：'
+            '${formatTokens(range.low)} – ${formatTokens(range.high)} tokens',
+            style: TextStyle(
+              fontSize: 10.5,
+              color: Colors.white.withValues(alpha: 0.42),
             ),
           ),
           const SizedBox(height: 20),
