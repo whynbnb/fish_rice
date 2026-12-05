@@ -426,27 +426,9 @@ class _ParamsCard extends StatelessWidget {
                 ],
               ),
             ] else
-              LabeledSlider(
-                label: '理论缓存命中率',
-                valueText: formatPercent(config.cacheHitRate, decimals: 0),
-                value: config.cacheHitRate,
-                min: 0,
-                max: 1,
-                divisions: 100,
-                onChanged: state.setCacheHitRate,
-                info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
-              ),
+              _cacheModeControls(context, config, scheme),
           ] else
-            LabeledSlider(
-              label: '理论缓存命中率',
-              valueText: formatPercent(config.cacheHitRate, decimals: 0),
-              value: config.cacheHitRate,
-              min: 0,
-              max: 1,
-              divisions: 100,
-              onChanged: state.setCacheHitRate,
-              info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
-            ),
+            _cacheModeControls(context, config, scheme),
           LabeledSlider(
             label: '缓存写入占比',
             valueText: formatPercent(config.cacheWriteShare, decimals: 0),
@@ -672,6 +654,98 @@ class _ParamsCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _cacheModeControls(
+    BuildContext context,
+    PlannerConfig config,
+    ColorScheme scheme,
+  ) {
+    final structure = config.inputMode == InputMode.tokenStructure;
+    final prefix = config.calcMode == CalcMode.perTask ? '初始' : '';
+    final fresh = config.inputPerRequest * (1 - config.cacheHitRate);
+    final cacheRead = config.inputPerRequest * config.cacheHitRate;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Text(
+                    '缓存输入方式',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: scheme.onSurface.withValues(alpha: 0.62),
+                    ),
+                  ),
+                  const InfoHint(
+                    message: '缓存率：直接设置命中比例。token 结构：分别填写新鲜输入与缓存读取，自动换算总输入和命中率。',
+                  ),
+                ],
+              ),
+            ),
+            SegmentedButton<InputMode>(
+              segments: const [
+                ButtonSegment(value: InputMode.cacheRate, label: Text('缓存率')),
+                ButtonSegment(
+                  value: InputMode.tokenStructure,
+                  label: Text('token 结构'),
+                ),
+              ],
+              selected: {config.inputMode},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  state.setInputMode(selection.first),
+            ),
+          ],
+        ),
+        if (structure) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TokenField(
+                  label: '$prefix新鲜输入',
+                  value: fresh,
+                  icon: Icons.input_rounded,
+                  onChanged: state.setFreshInputTokens,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TokenField(
+                  label: '$prefix缓存读取',
+                  value: cacheRead,
+                  icon: Icons.cached_rounded,
+                  onChanged: state.setCacheReadTokens,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '总输入 ${formatTokens(config.inputPerRequest)} · '
+            '缓存率 ${formatPercent(config.cacheHitRate, decimals: 1)}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 11,
+              color: scheme.onSurface.withValues(alpha: 0.45),
+            ),
+          ),
+        ] else
+          LabeledSlider(
+            label: '理论缓存命中率',
+            valueText: formatPercent(config.cacheHitRate, decimals: 0),
+            value: config.cacheHitRate,
+            min: 0,
+            max: 1,
+            divisions: 100,
+            onChanged: state.setCacheHitRate,
+            info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
+          ),
+      ],
     );
   }
 

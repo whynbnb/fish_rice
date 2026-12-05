@@ -38,6 +38,14 @@ enum CalcMode {
       this == CalcMode.perRequest ? '每条请求使用固定输入输出' : '一个任务包含多轮，上下文随轮次增长，可启用压缩';
 }
 
+/// 输入 token 的填写方式：缓存率，或直接填写新鲜输入与缓存读取。
+enum InputMode {
+  cacheRate,
+  tokenStructure;
+
+  String get label => this == InputMode.cacheRate ? '缓存率' : 'token 结构';
+}
+
 class MixEntry {
   final String modelId;
   final double weight;
@@ -68,6 +76,7 @@ class PlannerConfig {
   final int periodDays;
   final MixMode mixMode;
   final CacheTtl cacheTtl;
+  final InputMode inputMode;
   final bool cacheCurveEnabled;
   final double firstTurnCacheHitRate;
   final double steadyCacheHitRate;
@@ -94,6 +103,7 @@ class PlannerConfig {
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
     this.cacheTtl = CacheTtl.standard,
+    this.inputMode = InputMode.cacheRate,
     this.cacheCurveEnabled = false,
     this.firstTurnCacheHitRate = 0.2,
     this.steadyCacheHitRate = 0.95,
@@ -121,6 +131,7 @@ class PlannerConfig {
     int? periodDays,
     MixMode? mixMode,
     CacheTtl? cacheTtl,
+    InputMode? inputMode,
     bool? cacheCurveEnabled,
     double? firstTurnCacheHitRate,
     double? steadyCacheHitRate,
@@ -146,6 +157,7 @@ class PlannerConfig {
     periodDays: periodDays ?? this.periodDays,
     mixMode: mixMode ?? this.mixMode,
     cacheTtl: cacheTtl ?? this.cacheTtl,
+    inputMode: inputMode ?? this.inputMode,
     cacheCurveEnabled: cacheCurveEnabled ?? this.cacheCurveEnabled,
     firstTurnCacheHitRate: firstTurnCacheHitRate ?? this.firstTurnCacheHitRate,
     steadyCacheHitRate: steadyCacheHitRate ?? this.steadyCacheHitRate,
@@ -175,6 +187,7 @@ class PlannerConfig {
     'periodDays': periodDays,
     'mixMode': mixMode.name,
     'cacheTtl': cacheTtl.name,
+    'inputMode': inputMode.name,
     'cacheCurveEnabled': cacheCurveEnabled,
     'firstTurnCacheHitRate': firstTurnCacheHitRate,
     'steadyCacheHitRate': steadyCacheHitRate,
@@ -225,6 +238,10 @@ class PlannerConfig {
       cacheTtl: CacheTtl.values.firstWhere(
         (ttl) => ttl.name == json['cacheTtl'],
         orElse: () => CacheTtl.standard,
+      ),
+      inputMode: InputMode.values.firstWhere(
+        (mode) => mode.name == json['inputMode'],
+        orElse: () => InputMode.cacheRate,
       ),
       cacheCurveEnabled: json['cacheCurveEnabled'] == true,
       firstTurnCacheHitRate: _asDouble(

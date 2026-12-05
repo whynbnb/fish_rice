@@ -272,6 +272,44 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setInputMode(InputMode mode) {
+    if (config.inputMode == mode) return;
+    config = config.copyWith(inputMode: mode, profileId: kCustomProfileId);
+    _changed();
+  }
+
+  /// 按「新鲜输入」设置，保留当前缓存读取 token 不变。
+  void setFreshInputTokens(double value) {
+    final fresh = value < 0 ? 0.0 : value;
+    final cacheRead = config.inputPerRequest * config.cacheHitRate;
+    final total = fresh + cacheRead;
+    final safeTotal = total < 1 ? 1.0 : total;
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      inputPerRequest: safeTotal,
+      cacheHitRate: cacheRead <= 0
+          ? 0
+          : (cacheRead / safeTotal).clamp(0.0, 1.0),
+    );
+    _changed();
+  }
+
+  /// 按「缓存读取」设置，保留当前新鲜输入 token 不变。
+  void setCacheReadTokens(double value) {
+    final cacheRead = value < 0 ? 0.0 : value;
+    final fresh = config.inputPerRequest * (1 - config.cacheHitRate);
+    final total = fresh + cacheRead;
+    final safeTotal = total < 1 ? 1.0 : total;
+    config = config.copyWith(
+      profileId: kCustomProfileId,
+      inputPerRequest: safeTotal,
+      cacheHitRate: cacheRead <= 0
+          ? 0
+          : (cacheRead / safeTotal).clamp(0.0, 1.0),
+    );
+    _changed();
+  }
+
   void setOutputPerRequest(double value) {
     config = config.copyWith(
       profileId: kCustomProfileId,
