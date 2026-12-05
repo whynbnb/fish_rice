@@ -7,7 +7,6 @@ class SavedPlan {
   final PlannerConfig config;
 
   /// 保存方案时的模型价格快照，保证后续改价不会改变历史对比结果。
-  /// 旧数据为空时回退到当前模型库。
   final List<ModelSpec> models;
   final DateTime createdAt;
 

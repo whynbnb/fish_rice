@@ -261,10 +261,7 @@ class ModelSpec {
     ),
     peakMultiplier: _asDouble(json['peakMultiplier'], fallback: 2),
     offPeakMultiplier: _asDouble(json['offPeakMultiplier'], fallback: 1),
-    // 旧数据把折扣和倍数分开保存，读取时合并成一个倍率。
-    priceMultiplier:
-        _asDouble(json['priceMultiplier'], fallback: 1) *
-        _asDouble(json['discount'], fallback: 1),
+    priceMultiplier: _asDouble(json['priceMultiplier'], fallback: 1),
     longContextTier: json['longContextTier'] is Map
         ? LongContextTier.fromJson(
             (json['longContextTier'] as Map).cast<String, dynamic>(),

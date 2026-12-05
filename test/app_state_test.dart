@@ -38,9 +38,20 @@ void main() {
     expect((raw['config'] as Map)['budget'], 10);
   });
 
-  test('本地数据损坏时回退到默认状态', () async {
+  test('旧存储 key 的数据直接忽略', () async {
     SharedPreferences.setMockInitialValues({
-      'fish_rice.data.v2': '{"theme":123,"catalogVersion":"bad"}',
+      'fish_rice.data.v2': '{"config":{"budget":999}}',
+    });
+    final state = AppState(await AppStore.open())..load();
+
+    expect(state.config.budget, 0);
+    expect(state.models.length, 31);
+    expect(state.scenarios, isEmpty);
+  });
+
+  test('本地数据不兼容时回退到默认状态', () async {
+    SharedPreferences.setMockInitialValues({
+      'fish_rice.data.v3': '{"theme":123}',
     });
     final state = AppState(await AppStore.open())..load();
 
@@ -95,29 +106,6 @@ void main() {
     }
   });
 
-  test('旧版模型库启动时自动合并到当前快照', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await AppStore.open();
-    final state = AppState(store)..load();
-    state.saveModel(
-      state.modelById('glm-5.3')!.copyWith(priceMultiplier: 0.8, hidden: true),
-    );
-    state.addMixModel('glm-5.3');
-    await state.flushPersistence();
-
-    final raw = store.decode(store.read())!;
-    raw.remove('catalogVersion');
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('fish_rice.data.v2', store.encode(raw));
-
-    final next = AppState(await AppStore.open())..load();
-    expect(next.models.length, 31);
-    expect(next.modelById('glm-5.3')!.priceMultiplier, 0.8);
-    expect(next.modelById('glm-5.3')!.hidden, true);
-    expect(next.modelById('step-5')!.name, 'Step 5');
-    expect(next.config.mix.single.modelId, 'glm-5.3');
-  });
-
   test('模型库清空后重启保持为空', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
@@ -131,10 +119,9 @@ void main() {
     expect(next.models, isEmpty);
   });
 
-  test('模型库升级保留用户额度、上下文与备注', () async {
+  test('用户修改的模型额度、上下文与备注重启后保留', () async {
     SharedPreferences.setMockInitialValues({});
-    final store = await AppStore.open();
-    final state = AppState(store)..load();
+    final state = AppState(await AppStore.open())..load();
     state.setExchangeRate(7.2);
     state.applyExchangeToModels();
     state.saveModel(
@@ -148,11 +135,6 @@ void main() {
           ),
     );
     await state.flushPersistence();
-
-    final raw = store.decode(store.read())!;
-    raw.remove('catalogVersion');
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('fish_rice.data.v2', store.encode(raw));
 
     final next = AppState(await AppStore.open())..load();
     final model = next.modelById('glm-5.3')!;
@@ -184,33 +166,6 @@ void main() {
     expect(identical(state.planTokenRange, range), isFalse);
     expect(identical(state.comparisonPlans, compare), isFalse);
     expect(identical(state.scenarioPlans, scenarios), isFalse);
-  });
-
-  test('模型库升级修正 v5 的错误谷时倍率并保留自定义', () async {
-    SharedPreferences.setMockInitialValues({});
-    final store = await AppStore.open();
-    final state = AppState(store)..load();
-    // 模拟 v5 本地数据：DeepSeek 被写成 0.5×，用户自定义的 GLM 保持不变。
-    state.saveModel(
-      state.modelById(kBaseModelId)!.copyWith(offPeakMultiplier: 0.5),
-    );
-    state.saveModel(
-      state.modelById('deepseek-v4-pro')!.copyWith(offPeakMultiplier: 0.5),
-    );
-    state.saveModel(
-      state.modelById('glm-5.3')!.copyWith(offPeakMultiplier: 0.8),
-    );
-    await state.flushPersistence();
-
-    final raw = store.decode(store.read())!;
-    raw['catalogVersion'] = 5;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('fish_rice.data.v2', store.encode(raw));
-
-    final next = AppState(await AppStore.open())..load();
-    expect(next.modelById(kBaseModelId)!.offPeakMultiplier, 1);
-    expect(next.modelById('deepseek-v4-pro')!.offPeakMultiplier, 1);
-    expect(next.modelById('glm-5.3')!.offPeakMultiplier, 0.8);
   });
 
   test('隐藏模型后计划与混搭同步移除', () async {

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppStore {
-  static const _key = 'fish_rice.data.v2';
+  /// 数据格式不兼容时直接换 key，不读取也不迁移旧数据。
+  static const _key = 'fish_rice.data.v3';
 
   final SharedPreferences _prefs;
 
