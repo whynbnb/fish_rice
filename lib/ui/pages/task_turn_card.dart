@@ -19,6 +19,7 @@ class TaskTurnCard extends StatefulWidget {
 }
 
 class _TaskTurnCardState extends State<TaskTurnCard> {
+  static const int _maxRenderedTurns = 60;
   String? _modelId;
 
   @override
@@ -98,8 +99,18 @@ class _TaskTurnCardState extends State<TaskTurnCard> {
             ],
           ),
           const SizedBox(height: 14),
-          for (final point in points)
+          for (final point in points.take(_maxRenderedTurns))
             _TurnRow(point: point, maxCost: maxCost, currency: config.currency),
+          if (points.length > _maxRenderedTurns) ...[
+            const SizedBox(height: 6),
+            Text(
+              '仅展示前 $_maxRenderedTurns 轮，共 ${points.length} 轮。',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.42),
+              ),
+            ),
+          ],
         ],
       ),
     );
