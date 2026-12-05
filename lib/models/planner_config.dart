@@ -68,6 +68,10 @@ class PlannerConfig {
   final int periodDays;
   final MixMode mixMode;
   final CacheTtl cacheTtl;
+  final bool cacheCurveEnabled;
+  final double firstTurnCacheHitRate;
+  final double steadyCacheHitRate;
+  final int cacheRampTurns;
   final CalcMode calcMode;
   final int turnsPerTask;
   final double contextGrowthPerTurn;
@@ -89,6 +93,10 @@ class PlannerConfig {
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
     this.cacheTtl = CacheTtl.standard,
+    this.cacheCurveEnabled = false,
+    this.firstTurnCacheHitRate = 0.2,
+    this.steadyCacheHitRate = 0.95,
+    this.cacheRampTurns = 3,
     this.calcMode = CalcMode.perRequest,
     this.turnsPerTask = 10,
     this.contextGrowthPerTurn = 2000,
@@ -111,6 +119,10 @@ class PlannerConfig {
     int? periodDays,
     MixMode? mixMode,
     CacheTtl? cacheTtl,
+    bool? cacheCurveEnabled,
+    double? firstTurnCacheHitRate,
+    double? steadyCacheHitRate,
+    int? cacheRampTurns,
     CalcMode? calcMode,
     int? turnsPerTask,
     double? contextGrowthPerTurn,
@@ -131,6 +143,10 @@ class PlannerConfig {
     periodDays: periodDays ?? this.periodDays,
     mixMode: mixMode ?? this.mixMode,
     cacheTtl: cacheTtl ?? this.cacheTtl,
+    cacheCurveEnabled: cacheCurveEnabled ?? this.cacheCurveEnabled,
+    firstTurnCacheHitRate: firstTurnCacheHitRate ?? this.firstTurnCacheHitRate,
+    steadyCacheHitRate: steadyCacheHitRate ?? this.steadyCacheHitRate,
+    cacheRampTurns: cacheRampTurns ?? this.cacheRampTurns,
     calcMode: calcMode ?? this.calcMode,
     turnsPerTask: turnsPerTask ?? this.turnsPerTask,
     contextGrowthPerTurn: contextGrowthPerTurn ?? this.contextGrowthPerTurn,
@@ -154,6 +170,10 @@ class PlannerConfig {
     'periodDays': periodDays,
     'mixMode': mixMode.name,
     'cacheTtl': cacheTtl.name,
+    'cacheCurveEnabled': cacheCurveEnabled,
+    'firstTurnCacheHitRate': firstTurnCacheHitRate,
+    'steadyCacheHitRate': steadyCacheHitRate,
+    'cacheRampTurns': cacheRampTurns,
     'calcMode': calcMode.name,
     'turnsPerTask': turnsPerTask,
     'contextGrowthPerTurn': contextGrowthPerTurn,
@@ -199,6 +219,19 @@ class PlannerConfig {
       cacheTtl: CacheTtl.values.firstWhere(
         (ttl) => ttl.name == json['cacheTtl'],
         orElse: () => CacheTtl.standard,
+      ),
+      cacheCurveEnabled: json['cacheCurveEnabled'] == true,
+      firstTurnCacheHitRate: _asDouble(
+        json['firstTurnCacheHitRate'],
+        0.2,
+      ).clamp(0, 1),
+      steadyCacheHitRate: _asDouble(
+        json['steadyCacheHitRate'],
+        0.95,
+      ).clamp(0, 1),
+      cacheRampTurns: ((json['cacheRampTurns'] as num?)?.toInt() ?? 3).clamp(
+        1,
+        1000,
       ),
       calcMode: CalcMode.values.firstWhere(
         (mode) => mode.name == json['calcMode'],

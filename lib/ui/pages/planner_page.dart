@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import '../widgets/inputs.dart';
 import 'planner_result.dart';
 import 'quota_card.dart';
+import 'task_turn_card.dart';
 
 class PlannerPage extends StatelessWidget {
   final AppState state;
@@ -43,6 +44,8 @@ class PlannerPage extends StatelessWidget {
             PlanResultCard(state: state, plan: plan),
             const SizedBox(height: 16),
             PlanBreakdownCard(state: state, plan: plan),
+            const SizedBox(height: 16),
+            TaskTurnCard(state: state),
           ],
         );
 
@@ -80,6 +83,8 @@ class PlannerPage extends StatelessWidget {
                     _ParamsCard(state: state),
                     const SizedBox(height: 16),
                     PlanBreakdownCard(state: state, plan: plan),
+                    const SizedBox(height: 16),
+                    TaskTurnCard(state: state),
                     const SizedBox(height: 16),
                     QuotaCard(state: state),
                   ],
@@ -344,16 +349,102 @@ class _ParamsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          LabeledSlider(
-            label: '理论缓存命中率',
-            valueText: formatPercent(config.cacheHitRate, decimals: 0),
-            value: config.cacheHitRate,
-            min: 0,
-            max: 1,
-            divisions: 100,
-            onChanged: state.setCacheHitRate,
-            info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
-          ),
+          if (config.calcMode == CalcMode.perTask) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Text(
+                        '逐轮缓存曲线',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: scheme.onSurface.withValues(alpha: 0.62),
+                        ),
+                      ),
+                      const InfoHint(
+                        message: '首轮通常冷启动，缓存命中率低；后续轮次随着上下文复用逐步升高。开启后按逐轮命中率计算。',
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: config.cacheCurveEnabled,
+                  onChanged: state.setCacheCurveEnabled,
+                ),
+              ],
+            ),
+            if (config.cacheCurveEnabled) ...[
+              LabeledSlider(
+                label: '首轮缓存命中率',
+                valueText: formatPercent(
+                  config.firstTurnCacheHitRate,
+                  decimals: 0,
+                ),
+                value: config.firstTurnCacheHitRate,
+                min: 0,
+                max: 1,
+                divisions: 100,
+                onChanged: state.setFirstTurnCacheHitRate,
+                info: '第一条请求没有可复用的前缀，命中率通常明显低于稳定值。',
+              ),
+              LabeledSlider(
+                label: '稳定缓存命中率',
+                valueText: formatPercent(
+                  config.steadyCacheHitRate,
+                  decimals: 0,
+                ),
+                value: config.steadyCacheHitRate,
+                min: 0,
+                max: 1,
+                divisions: 100,
+                onChanged: state.setSteadyCacheHitRate,
+                info: '上下文稳定后达到的缓存命中率，通常接近历史实测值。',
+              ),
+              Row(
+                children: [
+                  Text(
+                    '达到稳定命中率需要',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      color: scheme.onSurface.withValues(alpha: 0.62),
+                    ),
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    width: 120,
+                    child: TokenField(
+                      label: '爬升轮次',
+                      value: config.cacheRampTurns.toDouble(),
+                      suffix: '轮',
+                      icon: Icons.timeline_rounded,
+                      onChanged: state.setCacheRampTurns,
+                    ),
+                  ),
+                ],
+              ),
+            ] else
+              LabeledSlider(
+                label: '理论缓存命中率',
+                valueText: formatPercent(config.cacheHitRate, decimals: 0),
+                value: config.cacheHitRate,
+                min: 0,
+                max: 1,
+                divisions: 100,
+                onChanged: state.setCacheHitRate,
+                info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
+              ),
+          ] else
+            LabeledSlider(
+              label: '理论缓存命中率',
+              valueText: formatPercent(config.cacheHitRate, decimals: 0),
+              value: config.cacheHitRate,
+              min: 0,
+              max: 1,
+              divisions: 100,
+              onChanged: state.setCacheHitRate,
+              info: '缓存命中的输入按 cache input 计价，通常比普通输入便宜一个数量级。',
+            ),
           LabeledSlider(
             label: '缓存写入占比',
             valueText: formatPercent(config.cacheWriteShare, decimals: 0),

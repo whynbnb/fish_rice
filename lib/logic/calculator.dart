@@ -156,6 +156,132 @@ double sessionInputTokens(PlannerConfig config) {
   return total;
 }
 
+/// 某一轮的缓存命中率。启用逐轮曲线且按任务计算时，首轮低、之后爬升到稳定值。
+double cacheRateForTurn(PlannerConfig config, int turn) {
+  final fallback = config.cacheHitRate.clamp(0.0, 1.0);
+  if (!config.cacheCurveEnabled || config.calcMode != CalcMode.perTask) {
+    return fallback;
+  }
+  final first = config.firstTurnCacheHitRate.clamp(0.0, 1.0);
+  final steady = config.steadyCacheHitRate.clamp(0.0, 1.0);
+  if (turn <= 1) return first;
+  final ramp = config.cacheRampTurns.clamp(1, 1000);
+  if (ramp <= 1 || turn >= ramp) return steady;
+  final progress = (turn - 1) / (ramp - 1);
+  return first + (steady - first) * progress;
+}
+
+/// 单轮成本明细，用于逐轮曲线展示。
+class TaskTurnPoint {
+  final int turn;
+  final double contextTokens;
+  final double cacheHitRate;
+  final double cost;
+  final bool longContext;
+
+  const TaskTurnPoint({
+    required this.turn,
+    required this.contextTokens,
+    required this.cacheHitRate,
+    required this.cost,
+    required this.longContext,
+  });
+}
+
+class _TurnCost {
+  final int turn;
+  final double context;
+  final double cacheRate;
+  final double cacheCost;
+  final double cacheWriteCost;
+  final double missCost;
+  final double outputCost;
+  final double compactionCost;
+  final double cacheSavings;
+  final bool longContext;
+
+  const _TurnCost({
+    required this.turn,
+    required this.context,
+    required this.cacheRate,
+    required this.cacheCost,
+    required this.cacheWriteCost,
+    required this.missCost,
+    required this.outputCost,
+    required this.compactionCost,
+    required this.cacheSavings,
+    required this.longContext,
+  });
+
+  double get cost =>
+      cacheCost + cacheWriteCost + missCost + outputCost + compactionCost;
+}
+
+_TurnCost _turnCost(
+  ModelSpec model,
+  PlannerConfig config,
+  int turn,
+  double context, {
+  double compactionCost = 0,
+}) {
+  final scale = priceScale(model, config);
+  final pricing = model.pricingFor(config.currency, inputTokens: context);
+  final cacheRate = cacheRateForTurn(config, turn);
+  final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
+  final extended = config.cacheTtl == CacheTtl.extended;
+  final cached = context * cacheRate;
+  final uncached = context - cached;
+  final writeTokens = uncached * writeShare;
+  final missTokens = uncached - writeTokens;
+  final cachePrice = pricing.cacheInput * scale;
+  final writePrice = pricing.writePrice(extended: extended) * scale;
+  final inputPrice = pricing.input * scale;
+  final outputPrice = pricing.output * scale;
+  final outputTokens = math.max(0.0, config.outputPerRequest);
+  return _TurnCost(
+    turn: turn,
+    context: context,
+    cacheRate: cacheRate,
+    cacheCost: cached * cachePrice / 1e6,
+    cacheWriteCost: writeTokens * writePrice / 1e6,
+    missCost: missTokens * inputPrice / 1e6,
+    outputCost: outputTokens * outputPrice / 1e6,
+    compactionCost: compactionCost,
+    cacheSavings: cached * (inputPrice - cachePrice) / 1e6,
+    longContext: model.usesLongContext(context),
+  );
+}
+
+double _compactionCost(ModelSpec model, PlannerConfig config, double context) {
+  final scale = priceScale(model, config);
+  final pricing = model.pricingFor(config.currency, inputTokens: context);
+  final summary = math.max(1.0, config.compactedContextTokens);
+  return (context * pricing.input + summary * pricing.output) * scale / 1e6;
+}
+
+List<_TurnCost> _turnCosts(ModelSpec model, PlannerConfig config) {
+  if (config.calcMode != CalcMode.perTask) {
+    return [_turnCost(model, config, 1, math.max(1.0, config.inputPerRequest))];
+  }
+  final count = math.max(1, config.turnsPerTask);
+  final growth = math.max(0.0, config.contextGrowthPerTurn);
+  final compactTurn = config.compactionTurn.clamp(1, count);
+  final turns = <_TurnCost>[];
+  var context = math.max(1.0, config.inputPerRequest);
+  for (var turn = 1; turn <= count; turn++) {
+    var compaction = 0.0;
+    if (config.compactionEnabled && turn == compactTurn) {
+      compaction = _compactionCost(model, config, context);
+      context = math.max(1.0, config.compactedContextTokens);
+    }
+    turns.add(
+      _turnCost(model, config, turn, context, compactionCost: compaction),
+    );
+    context += growth;
+  }
+  return turns;
+}
+
 class _UnitProfile {
   final double cost;
   final double inputTokens;
@@ -193,85 +319,40 @@ class _UnitProfile {
 
 /// 计算一个「单位」（一条请求或一个任务）的成本与 token 构成。
 _UnitProfile _profileFor(ModelSpec model, PlannerConfig config) {
-  final scale = priceScale(model, config);
-  final cacheRate = config.cacheHitRate.clamp(0.0, 1.0);
-  final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
-  final extended = config.cacheTtl == CacheTtl.extended;
+  final turns = _turnCosts(model, config);
   final outputPerTurn = math.max(0.0, config.outputPerRequest);
-
-  var cacheCost = 0.0;
-  var cacheWriteCost = 0.0;
-  var missCost = 0.0;
-  var outputCost = 0.0;
-  var compactionCost = 0.0;
-  var cacheSavings = 0.0;
-  var inputTokens = 0.0;
-  var cachedTokens = 0.0;
-  var longContext = false;
-
-  void consume(double context) {
-    final pricing = model.pricingFor(config.currency, inputTokens: context);
-    final cachePrice = pricing.cacheInput * scale;
-    final writePrice = pricing.writePrice(extended: extended) * scale;
-    final inputPrice = pricing.input * scale;
-    final outputPrice = pricing.output * scale;
-    final cached = context * cacheRate;
-    final uncached = context - cached;
-    final writeTokens = uncached * writeShare;
-    final missTokens = uncached - writeTokens;
-    inputTokens += context;
-    cachedTokens += cached;
-    cacheCost += cached * cachePrice / 1e6;
-    cacheWriteCost += writeTokens * writePrice / 1e6;
-    missCost += missTokens * inputPrice / 1e6;
-    outputCost += outputPerTurn * outputPrice / 1e6;
-    cacheSavings += cached * (inputPrice - cachePrice) / 1e6;
-    longContext = longContext || model.usesLongContext(context);
-  }
-
-  void addCompaction(double context) {
-    final pricing = model.pricingFor(config.currency, inputTokens: context);
-    final inputPrice = pricing.input * scale;
-    final outputPrice = pricing.output * scale;
-    final summary = math.max(1.0, config.compactedContextTokens);
-    compactionCost += context * inputPrice / 1e6 + summary * outputPrice / 1e6;
-    longContext = longContext || model.usesLongContext(context);
-  }
-
-  final double turns;
-  if (config.calcMode == CalcMode.perTask) {
-    final count = math.max(1, config.turnsPerTask);
-    turns = count.toDouble();
-    final growth = math.max(0.0, config.contextGrowthPerTurn);
-    final compactTurn = config.compactionTurn.clamp(1, count);
-    var context = math.max(1.0, config.inputPerRequest);
-    for (var turn = 1; turn <= count; turn++) {
-      if (config.compactionEnabled && turn == compactTurn) {
-        addCompaction(context);
-        context = math.max(1.0, config.compactedContextTokens);
-      }
-      consume(context);
-      context += growth;
-    }
-  } else {
-    turns = 1;
-    consume(math.max(1.0, config.inputPerRequest));
-  }
+  double sum(double Function(_TurnCost) selector) =>
+      turns.fold<double>(0, (value, turn) => value + selector(turn));
 
   return _UnitProfile(
-    cost: cacheCost + cacheWriteCost + missCost + outputCost + compactionCost,
-    inputTokens: inputTokens,
-    outputTokens: outputPerTurn * turns,
-    cachedTokens: cachedTokens,
-    cacheCost: cacheCost,
-    cacheWriteCost: cacheWriteCost,
-    missCost: missCost,
-    outputCost: outputCost,
-    compactionCost: compactionCost,
-    cacheSavings: cacheSavings,
-    turns: turns,
-    longContext: longContext,
+    cost: sum((turn) => turn.cost),
+    inputTokens: sum((turn) => turn.context),
+    outputTokens: outputPerTurn * turns.length,
+    cachedTokens: sum((turn) => turn.context * turn.cacheRate),
+    cacheCost: sum((turn) => turn.cacheCost),
+    cacheWriteCost: sum((turn) => turn.cacheWriteCost),
+    missCost: sum((turn) => turn.missCost),
+    outputCost: sum((turn) => turn.outputCost),
+    compactionCost: sum((turn) => turn.compactionCost),
+    cacheSavings: sum((turn) => turn.cacheSavings),
+    turns: turns.length.toDouble(),
+    longContext: turns.any((turn) => turn.longContext),
   );
+}
+
+/// 按任务模式下每一轮的成本与缓存命中率，用于逐轮曲线。
+List<TaskTurnPoint> taskTurnBreakdown(ModelSpec model, PlannerConfig config) {
+  if (config.calcMode != CalcMode.perTask) return const [];
+  return [
+    for (final turn in _turnCosts(model, config))
+      TaskTurnPoint(
+        turn: turn.turn,
+        contextTokens: turn.context,
+        cacheHitRate: turn.cacheRate,
+        cost: turn.cost,
+        longContext: turn.longContext,
+      ),
+  ];
 }
 
 /// 有效单价：一个单位的总成本折算到每百万 token。

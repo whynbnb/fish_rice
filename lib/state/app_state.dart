@@ -187,6 +187,26 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setCacheCurveEnabled(bool enabled) {
+    config = config.copyWith(cacheCurveEnabled: enabled);
+    _changed();
+  }
+
+  void setFirstTurnCacheHitRate(double value) {
+    config = config.copyWith(firstTurnCacheHitRate: value.clamp(0.0, 1.0));
+    _changed();
+  }
+
+  void setSteadyCacheHitRate(double value) {
+    config = config.copyWith(steadyCacheHitRate: value.clamp(0.0, 1.0));
+    _changed();
+  }
+
+  void setCacheRampTurns(double value) {
+    config = config.copyWith(cacheRampTurns: value.round().clamp(1, 1000));
+    _changed();
+  }
+
   void setCalcMode(CalcMode mode) {
     if (config.calcMode == mode) return;
     config = config.copyWith(calcMode: mode);
