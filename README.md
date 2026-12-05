@@ -12,7 +12,7 @@
 
 「emoji 风格」的胖鲸鱼 + 米饭碗：圆滚滚的蓝色鲸鱼带着大眼睛、腮红和微笑，头顶喷着小水花；下方是盛满白米饭的白瓷碗，碗身一圈蓝色花纹。造型故意贴近 🐳 与 🍚 的视觉语言，饱满圆润，16px 下依然可辨识。
 
-源文件由 `flutter test tool/icon_gen_test.dart` 生成，再用 `flutter pub run flutter_launcher_icons:main` 分发到各平台。
+图标源文件为 `assets/icon/app_icon_source.png`；运行 `dart run tool/gen_icons.dart` 会按各平台安全区生成并分发图标。
 
 ## 界面
 
@@ -233,14 +233,17 @@ Android 正式分发前，把 `android/key.properties.example` 复制为 `androi
 
 ```bash
 flutter test                 # 计算引擎 + 首屏 smoke test
-flutter test tool/icon_gen_test.dart   # 重新生成品牌图标
 ```
 
-图标由 `FishRiceArt` 自绘插画在测试中渲染导出，再交给 `flutter_launcher_icons` 生成各平台尺寸：
+## 图标
+
+图标源文件是 `assets/icon/app_icon_source.png`。修改源图或安全区比例后重新生成：
 
 ```bash
-dart run flutter_launcher_icons
+dart run tool/gen_icons.dart
 ```
+
+脚本会自动裁出插画，按各平台安全区生成方图、Android 自适应前景、macOS 圆角图与 Linux 图，调用 `flutter_launcher_icons` 分发到 Android / iOS / macOS / Windows / Web，最后补齐 Web maskable 图标和 Windows 多尺寸 ICO。
 
 ## 目录
 
@@ -263,4 +266,4 @@ lib/
 - 深海蓝作为主色，米饭米白作为浅色背景，橙色对应大肥鱼。
 - 桌面使用侧边栏 + 双栏布局，移动端使用底部导航 + 单列。
 - 数字使用 tabular figures，预算和 token 会做数值滚动动画。
-- 品牌插画全部由 `CustomPainter` 绘制，不依赖图片资源；应用图标由同一套绘制代码导出。
+- 品牌插画由 `CustomPainter` 绘制；应用图标使用独立的源图生成，不占用运行时插画资源。
