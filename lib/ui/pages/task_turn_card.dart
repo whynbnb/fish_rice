@@ -71,6 +71,31 @@ class _TaskTurnCardState extends State<TaskTurnCard> {
             hint: '按当前任务设置逐轮展示上下文、缓存命中率与成本；开启逐轮缓存曲线后可看到冷启动和爬升。',
           ),
           const SizedBox(height: 12),
+          InputDecorator(
+            decoration: const InputDecoration(
+              labelText: '模型',
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: model.id,
+                isExpanded: true,
+                isDense: true,
+                items: [
+                  for (final item in models)
+                    DropdownMenuItem(
+                      value: item.id,
+                      child: Text(item.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _modelId = value);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
