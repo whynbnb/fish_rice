@@ -83,6 +83,18 @@ void main() {
     expect(next.config.mix.single.modelId, 'glm-5.3');
   });
 
+  test('模型库清空后重启保持为空', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    for (final model in [...state.models]) {
+      state.removeModel(model.id);
+    }
+    expect(state.models, isEmpty);
+
+    final next = AppState(await AppStore.open())..load();
+    expect(next.models, isEmpty);
+  });
+
   test('隐藏模型后计划与混搭同步移除', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();

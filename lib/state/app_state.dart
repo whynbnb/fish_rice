@@ -59,7 +59,7 @@ class AppState extends ChangeNotifier {
         planConfig = PlanConfig.fromJson(rawPlan.cast<String, dynamic>());
       }
       final rawModels = data['models'];
-      if (rawModels is List && rawModels.isNotEmpty) {
+      if (rawModels is List) {
         models = [
           for (final item in rawModels)
             if (item is Map) ModelSpec.fromJson(item.cast<String, dynamic>()),
