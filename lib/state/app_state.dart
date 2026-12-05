@@ -112,6 +112,9 @@ class AppState extends ChangeNotifier {
       _resetInMemory();
     }
     _revision++;
+    // 把合并后的模型库或回退后的默认状态立即写回，
+    // 避免下次启动重复合并，也覆盖掉损坏的本地数据。
+    _persist();
     notifyListeners();
   }
 
