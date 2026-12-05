@@ -598,21 +598,39 @@ class AppState extends ChangeNotifier {
   }
 
   /// 把新模型库合并进来：
-  /// 价格和名称跟随最新数据，用户设置的倍率、隐藏与渠道保留。
+  /// 名称、基础价格与长上下文阶梯跟随最新数据；
+  /// 用户可编辑的倍率、隐藏、渠道、套餐额度、上下文窗口和备注保留。
+  /// 人民币价统一按当前汇率规则换算，避免升级后回落到快照里的 6.7 锚点。
   void _mergeCatalog() {
     final previous = {for (final model in models) model.id: model};
     final merged = <ModelSpec>[];
     for (final preset in kDefaultModels) {
       final old = previous[preset.id];
+      final base = preset.copyWith(
+        cny: exchange.convertPricing(preset.usd),
+      );
       if (old == null) {
-        merged.add(preset);
+        merged.add(base);
         continue;
       }
       merged.add(
-        preset.copyWith(
+        ModelSpec(
+          id: base.id,
+          name: base.name,
+          vendor: base.vendor,
           channelId: old.channelId,
+          cny: base.cny,
+          usd: base.usd,
+          peakMultiplier: base.peakMultiplier,
           offPeakMultiplier: old.offPeakMultiplier,
           priceMultiplier: old.priceMultiplier,
+          longContextTier: base.longContextTier,
+          goAllowance: old.goAllowance,
+          goPlusAllowance: old.goPlusAllowance,
+          contextWindow: old.contextWindow,
+          note: old.note,
+          colorIndex: base.colorIndex,
+          builtIn: true,
           hidden: old.hidden,
         ),
       );

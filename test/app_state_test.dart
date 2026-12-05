@@ -95,6 +95,35 @@ void main() {
     expect(next.models, isEmpty);
   });
 
+  test('模型库升级保留用户额度、上下文与备注', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+    state.setExchangeRate(7.2);
+    state.applyExchangeToModels();
+    state.saveModel(
+      state.modelById('glm-5.3')!.copyWith(
+        goAllowance: 123,
+        goPlusAllowance: 456,
+        contextWindow: 123456,
+        note: '自定义备注',
+      ),
+    );
+
+    final raw = store.decode(store.read())!;
+    raw.remove('catalogVersion');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fish_rice.data.v2', store.encode(raw));
+
+    final next = AppState(await AppStore.open())..load();
+    final model = next.modelById('glm-5.3')!;
+    expect(model.goAllowance, 123);
+    expect(model.goPlusAllowance, 456);
+    expect(model.contextWindow, 123456);
+    expect(model.note, '自定义备注');
+    expect(model.cny.input, closeTo(model.usd.input * 7.2, 0.0001));
+  });
+
   test('隐藏模型后计划与混搭同步移除', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
