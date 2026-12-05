@@ -28,6 +28,15 @@ class AppState extends ChangeNotifier {
   ExchangeRule exchange = const ExchangeRule();
   PlanConfig planConfig = const PlanConfig();
   bool loaded = false;
+  int _revision = 0;
+  PlanResult? _planCache;
+  int _planRevision = -1;
+  TokenRange? _rangeCache;
+  int _rangeRevision = -1;
+  Map<String, PlanResult>? _compareCache;
+  int _compareRevision = -1;
+  Map<String, PlanResult>? _scenarioCache;
+  int _scenarioRevision = -1;
 
   List<ModelSpec> get visibleModels => [
     for (final model in models)
@@ -36,11 +45,61 @@ class AppState extends ChangeNotifier {
 
   int get hiddenCount => models.where((model) => model.hidden).length;
 
-  PlanResult get plan => computePlan(
-    config: config,
-    models: visibleModels,
-    allModels: models,
-  );
+  PlanResult get plan {
+    if (_planRevision != _revision || _planCache == null) {
+      _planCache = computePlan(
+        config: config,
+        models: visibleModels,
+        allModels: models,
+      );
+      _planRevision = _revision;
+    }
+    return _planCache!;
+  }
+
+  /// 结果卡片使用的缓存率 ± 区间，按状态版本缓存。
+  TokenRange get planTokenRange {
+    if (_rangeRevision != _revision || _rangeCache == null) {
+      _rangeCache = tokenRange(
+        config: config,
+        models: visibleModels,
+        allModels: models,
+      );
+      _rangeRevision = _revision;
+    }
+    return _rangeCache!;
+  }
+
+  /// 单模型全预算对比结果，按状态版本缓存。
+  Map<String, PlanResult> get comparisonPlans {
+    if (_compareRevision != _revision || _compareCache == null) {
+      final results = <String, PlanResult>{};
+      for (final model in visibleModels) {
+        results[model.id] = computePlan(
+          config: config.copyWith(
+            mix: [MixEntry(modelId: model.id, weight: 1)],
+            mixMode: MixMode.budgetShare,
+          ),
+          models: visibleModels,
+          allModels: models,
+        );
+      }
+      _compareCache = results;
+      _compareRevision = _revision;
+    }
+    return _compareCache!;
+  }
+
+  /// 已保存方案的并排结果，按状态版本缓存。
+  Map<String, PlanResult> get scenarioPlans {
+    if (_scenarioRevision != _revision || _scenarioCache == null) {
+      _scenarioCache = {
+        for (final scenario in scenarios) scenario.id: scenarioPlan(scenario),
+      };
+      _scenarioRevision = _revision;
+    }
+    return _scenarioCache!;
+  }
 
   Currency get currency => config.currency;
 
@@ -108,6 +167,7 @@ class AppState extends ChangeNotifier {
       );
     }
     loaded = true;
+    _revision++;
     notifyListeners();
   }
 
@@ -629,9 +689,7 @@ class AppState extends ChangeNotifier {
     final merged = <ModelSpec>[];
     for (final preset in kDefaultModels) {
       final old = previous[preset.id];
-      final base = preset.copyWith(
-        cny: exchange.convertPricing(preset.usd),
-      );
+      final base = preset.copyWith(cny: exchange.convertPricing(preset.usd));
       if (old == null) {
         merged.add(base);
         continue;
@@ -686,6 +744,7 @@ class AppState extends ChangeNotifier {
   }
 
   void _changed() {
+    _revision++;
     notifyListeners();
     _persist();
   }

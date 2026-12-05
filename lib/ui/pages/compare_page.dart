@@ -22,15 +22,10 @@ class ComparePage extends StatelessWidget {
     final config = state.config;
     final entries = <_CompareEntry>[];
 
+    final results = state.comparisonPlans;
     for (final model in state.visibleModels) {
-      final result = computePlan(
-        config: config.copyWith(
-          mix: [MixEntry(modelId: model.id, weight: 1)],
-          mixMode: MixMode.budgetShare,
-        ),
-        models: state.visibleModels,
-        allModels: state.models,
-      );
+      final result = results[model.id];
+      if (result == null) continue;
       final isFree = result.usages.isEmpty && result.freeModels.isNotEmpty;
       if (result.usages.isEmpty && !isFree) continue;
       entries.add(_CompareEntry(model: model, result: result, isFree: isFree));

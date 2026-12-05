@@ -26,9 +26,7 @@ class ScenariosPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 1000;
     final plans = state.scenarios;
-    final results = {
-      for (final plan in plans) plan.id: state.scenarioPlan(plan),
-    };
+    final results = state.scenarioPlans;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

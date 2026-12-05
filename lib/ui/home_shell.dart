@@ -58,12 +58,7 @@ class _HomeShellState extends State<HomeShell> {
                   onSelect: (i) => setState(() => _index = i),
                   state: widget.state,
                 ),
-              Expanded(
-                child: IndexedStack(
-                  index: _index,
-                  children: pages,
-                ),
-              ),
+              Expanded(child: pages[_index]),
             ],
           ),
         ),
@@ -82,8 +77,10 @@ class _HomeShellState extends State<HomeShell> {
                 for (final destination in _destinations)
                   NavigationDestination(
                     icon: Icon(destination.icon),
-                    selectedIcon:
-                        Icon(destination.selectedIcon, color: scheme.primary),
+                    selectedIcon: Icon(
+                      destination.selectedIcon,
+                      color: scheme.primary,
+                    ),
                     label: destination.label,
                   ),
               ],
@@ -277,9 +274,7 @@ class _SidebarSummary extends StatelessWidget {
           ],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,8 +319,9 @@ class _SidebarSummary extends StatelessWidget {
               value: (plan.budget > 0 ? plan.totalSpend / plan.budget : 0.0)
                   .clamp(0.0, 1.0),
               minHeight: 4,
-              backgroundColor:
-                  scheme.surfaceContainerHighest.withValues(alpha: 0.7),
+              backgroundColor: scheme.surfaceContainerHighest.withValues(
+                alpha: 0.7,
+              ),
               valueColor: AlwaysStoppedAnimation(scheme.primary),
             ),
           ),

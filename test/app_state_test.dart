@@ -57,10 +57,16 @@ void main() {
 
     for (final model in state.models) {
       if (model.usd.isZero) continue;
-      expect(model.cny.input, closeTo(model.usd.input * 6.7, 0.0001),
-          reason: model.id);
-      expect(model.cny.output, closeTo(model.usd.output * 6.7, 0.0001),
-          reason: model.id);
+      expect(
+        model.cny.input,
+        closeTo(model.usd.input * 6.7, 0.0001),
+        reason: model.id,
+      );
+      expect(
+        model.cny.output,
+        closeTo(model.usd.output * 6.7, 0.0001),
+        reason: model.id,
+      );
     }
   });
 
@@ -105,12 +111,14 @@ void main() {
     state.setExchangeRate(7.2);
     state.applyExchangeToModels();
     state.saveModel(
-      state.modelById('glm-5.3')!.copyWith(
-        goAllowance: 123,
-        goPlusAllowance: 456,
-        contextWindow: 123456,
-        note: '自定义备注',
-      ),
+      state
+          .modelById('glm-5.3')!
+          .copyWith(
+            goAllowance: 123,
+            goPlusAllowance: 456,
+            contextWindow: 123456,
+            note: '自定义备注',
+          ),
     );
 
     final raw = store.decode(store.read())!;
@@ -125,6 +133,29 @@ void main() {
     expect(model.contextWindow, 123456);
     expect(model.note, '自定义备注');
     expect(model.cny.input, closeTo(model.usd.input * 7.2, 0.0001));
+  });
+
+  test('规划结果按状态版本缓存', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(100);
+    state.addMixModel(kBaseModelId);
+    state.saveCurrentScenario();
+
+    final plan = state.plan;
+    final range = state.planTokenRange;
+    final compare = state.comparisonPlans;
+    final scenarios = state.scenarioPlans;
+    expect(identical(state.plan, plan), isTrue);
+    expect(identical(state.planTokenRange, range), isTrue);
+    expect(identical(state.comparisonPlans, compare), isTrue);
+    expect(identical(state.scenarioPlans, scenarios), isTrue);
+
+    state.setBudget(200);
+    expect(identical(state.plan, plan), isFalse);
+    expect(identical(state.planTokenRange, range), isFalse);
+    expect(identical(state.comparisonPlans, compare), isFalse);
+    expect(identical(state.scenarioPlans, scenarios), isFalse);
   });
 
   test('隐藏模型后计划与混搭同步移除', () async {
@@ -245,8 +276,10 @@ void main() {
     final first = state.saveCurrentScenario();
     expect(first, '缓存 95% · 1:3');
     expect(state.scenarios.length, 1);
-    expect(state.scenarioPlan(state.scenarios.first).totalTokens,
-        greaterThan(0));
+    expect(
+      state.scenarioPlan(state.scenarios.first).totalTokens,
+      greaterThan(0),
+    );
 
     state.setCacheHitRate(0.98);
     state.setMixWeight(kBaseModelId, 0.5);
@@ -322,10 +355,7 @@ void main() {
       state.config.mix.any((entry) => entry.modelId == kBaseModelId),
       isFalse,
     );
-    expect(
-      state.config.mix.any((entry) => entry.modelId == 'glm-5.3'),
-      isTrue,
-    );
+    expect(state.config.mix.any((entry) => entry.modelId == 'glm-5.3'), isTrue);
   });
 
   test('重置全部设置会清空方案', () async {
