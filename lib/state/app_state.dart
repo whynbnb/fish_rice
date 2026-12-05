@@ -107,6 +107,18 @@ class AppState extends ChangeNotifier {
   Currency get currency => config.currency;
 
   void load() {
+    try {
+      _loadUnsafe();
+    } catch (_) {
+      // 本地数据损坏或字段类型异常时回退到默认状态，避免启动崩溃。
+      _resetInMemory();
+    }
+    loaded = true;
+    _revision++;
+    notifyListeners();
+  }
+
+  void _loadUnsafe() {
     final data = _store.decode(_store.read());
     var catalogVersion = 1;
     if (data != null) {
@@ -169,9 +181,16 @@ class AppState extends ChangeNotifier {
         outputPerRequest: kDefaultOutputPerRequest,
       );
     }
-    loaded = true;
-    _revision++;
-    notifyListeners();
+  }
+
+  void _resetInMemory() {
+    themeMode = ThemeMode.system;
+    models = defaultModelCopy();
+    channels = defaultChannelCopy();
+    scenarios = [];
+    config = const PlannerConfig();
+    exchange = const ExchangeRule();
+    planConfig = const PlanConfig();
   }
 
   void setThemeMode(ThemeMode mode) {
@@ -732,13 +751,7 @@ class AppState extends ChangeNotifier {
   }
 
   void resetAll() {
-    themeMode = ThemeMode.system;
-    models = defaultModelCopy();
-    channels = defaultChannelCopy();
-    scenarios = [];
-    config = const PlannerConfig();
-    exchange = const ExchangeRule();
-    planConfig = const PlanConfig();
+    _resetInMemory();
     _changed();
   }
 

@@ -38,6 +38,17 @@ void main() {
     expect((raw['config'] as Map)['budget'], 10);
   });
 
+  test('本地数据损坏时回退到默认状态', () async {
+    SharedPreferences.setMockInitialValues({
+      'fish_rice.data.v2': '{"theme":123,"catalogVersion":"bad"}',
+    });
+    final state = AppState(await AppStore.open())..load();
+
+    expect(state.models.length, 31);
+    expect(state.themeMode.name, 'system');
+    expect(state.scenarios, isEmpty);
+  });
+
   test('人民币价格按汇率规则换算并可重算', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
