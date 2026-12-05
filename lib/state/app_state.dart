@@ -414,6 +414,7 @@ class AppState extends ChangeNotifier {
         id: 'plan-${DateTime.now().microsecondsSinceEpoch}',
         name: name,
         config: config,
+        models: models,
         createdAt: DateTime.now(),
       ),
       ...scenarios,
@@ -440,16 +441,30 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
-  PlanResult scenarioPlan(SavedPlan scenario) => computePlan(
-    config: scenario.config,
-    models: visibleModels,
-    allModels: models,
-  );
+  PlanResult scenarioPlan(SavedPlan scenario) {
+    final snapshot = scenario.models.isEmpty ? models : scenario.models;
+    final visible = [
+      for (final model in snapshot)
+        if (!model.hidden) model,
+    ];
+    return computePlan(
+      config: scenario.config,
+      models: visible,
+      allModels: snapshot,
+    );
+  }
 
   void applyScenario(String id) {
     final index = scenarios.indexWhere((scenario) => scenario.id == id);
     if (index < 0) return;
-    config = scenarios[index].config;
+    final visibleIds = {for (final model in visibleModels) model.id};
+    final saved = scenarios[index].config;
+    config = saved.copyWith(
+      mix: [
+        for (final entry in saved.mix)
+          if (visibleIds.contains(entry.modelId)) entry,
+      ],
+    );
     _changed();
   }
 

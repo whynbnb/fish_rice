@@ -1,6 +1,8 @@
 import 'package:fish_rice/data/call_profiles.dart';
 import 'package:fish_rice/models/channel.dart';
+import 'package:fish_rice/models/model_spec.dart';
 import 'package:fish_rice/models/planner_config.dart';
+import 'package:fish_rice/models/saved_plan.dart';
 import 'package:fish_rice/services/app_store.dart';
 import 'package:fish_rice/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -249,6 +251,63 @@ void main() {
 
     state.removeScenario(oldId);
     expect(state.scenarios.length, 1);
+  });
+
+  test('方案保存模型价格快照，后续改价不影响结果', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(10);
+    state.setCacheHitRate(0.6);
+    state.setInputPerRequest(20000);
+    state.setOutputPerRequest(2000);
+    state.addMixModel(kBaseModelId);
+    state.saveCurrentScenario();
+
+    final before = state.scenarioPlan(state.scenarios.first).totalTokens;
+    expect(state.scenarios.first.models, isNotEmpty);
+
+    final base = state.modelById(kBaseModelId)!;
+    state.saveModel(
+      base.copyWith(
+        usd: const TokenPricing(cacheInput: 0.003, input: 30, output: 120),
+      ),
+    );
+
+    final after = state.scenarioPlan(state.scenarios.first).totalTokens;
+    expect(after, closeTo(before, 1e-9));
+  });
+
+  test('方案快照可序列化', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.addMixModel(kBaseModelId);
+    state.saveCurrentScenario();
+
+    final saved = state.scenarios.first;
+    final copy = SavedPlan.fromJson(saved.toJson());
+    expect(copy.models.length, saved.models.length);
+    expect(copy.models.first.id, kBaseModelId);
+  });
+
+  test('载入方案时过滤当前已隐藏的模型', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.addMixModel(kBaseModelId);
+    state.addMixModel('glm-5.3');
+    state.saveCurrentScenario();
+    final id = state.scenarios.first.id;
+
+    state.toggleModelVisibility(kBaseModelId);
+    state.applyScenario(id);
+
+    expect(
+      state.config.mix.any((entry) => entry.modelId == kBaseModelId),
+      isFalse,
+    );
+    expect(
+      state.config.mix.any((entry) => entry.modelId == 'glm-5.3'),
+      isTrue,
+    );
   });
 
   test('重置全部设置会清空方案', () async {
