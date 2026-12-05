@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../logic/calculator.dart';
 import '../../models/exchange_rule.dart';
 import '../../models/model_spec.dart';
+import '../../models/planner_config.dart';
 import '../../models/saved_plan.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
@@ -332,7 +333,12 @@ class _ScenarioCard extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              '≈ ${formatTokens(plan.totalRequests)} 次请求 · ${formatMoney(plan.totalSpend, currency)}',
+              plan.mode == CalcMode.perTask
+                  ? '≈ ${formatTokens(plan.totalTasks)} 个任务 · '
+                        '${formatTokens(plan.totalRequests)} 轮 · '
+                        '${formatMoney(plan.totalSpend, currency)}'
+                  : '≈ ${formatTokens(plan.totalRequests)} 次请求 · '
+                        '${formatMoney(plan.totalSpend, currency)}',
               style: TextStyle(
                 fontSize: 11,
                 color: scheme.onSurface.withValues(alpha: 0.5),
