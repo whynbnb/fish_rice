@@ -227,6 +227,8 @@ flutter build ios            # 需要 Xcode + 签名
 
 > Android 构建在 `android/settings.gradle.kts` 与 `android/build.gradle.kts` 中优先使用阿里云 Maven 镜像，无法访问 Google Maven 时仍可拉取依赖；官方仓库保留为回退。
 
+Android 正式分发前，把 `android/key.properties.example` 复制为 `android/key.properties` 并填写 keystore 信息；不存在该文件时会回退到 debug 签名，仅适合本地验证。
+
 ## 测试
 
 ```bash

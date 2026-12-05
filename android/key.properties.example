@@ -1,0 +1,6 @@
+# 复制到 android/key.properties 后填写正式签名信息。
+# key.properties 已被 .gitignore 忽略，不会提交到仓库。
+storePassword=your-store-password
+keyPassword=your-key-password
+keyAlias=your-key-alias
+storeFile=/absolute/path/to/your-release-key.jks
