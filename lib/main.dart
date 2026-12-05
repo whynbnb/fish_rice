@@ -17,13 +17,39 @@ Future<void> main() async {
   scheduleWindowCorrection();
 }
 
-class FishRiceApp extends StatelessWidget {
+class FishRiceApp extends StatefulWidget {
   final AppState state;
 
   const FishRiceApp({super.key, required this.state});
 
   @override
+  State<FishRiceApp> createState() => _FishRiceAppState();
+}
+
+class _FishRiceAppState extends State<FishRiceApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      widget.state.flushPersistence();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final state = widget.state;
     return AnimatedBuilder(
       animation: state,
       builder: (context, _) {
@@ -34,10 +60,7 @@ class FishRiceApp extends StatelessWidget {
           darkTheme: buildAppTheme(Brightness.dark),
           themeMode: state.themeMode,
           locale: const Locale('zh', 'CN'),
-          supportedLocales: const [
-            Locale('zh', 'CN'),
-            Locale('en', 'US'),
-          ],
+          supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: HomeShell(state: state),
         );

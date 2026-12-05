@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/format.dart';
@@ -37,6 +39,7 @@ class AppState extends ChangeNotifier {
   int _compareRevision = -1;
   Map<String, PlanResult>? _scenarioCache;
   int _scenarioRevision = -1;
+  Timer? _persistTimer;
 
   List<ModelSpec> get visibleModels => [
     for (final model in models)
@@ -746,22 +749,39 @@ class AppState extends ChangeNotifier {
   void _changed() {
     _revision++;
     notifyListeners();
-    _persist();
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 80), _persist);
+  }
+
+  /// 立即落盘，用于应用暂停/退出和测试。
+  Future<void> flushPersistence() async {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    await _store.write(_store.encode(_data()));
   }
 
   void _persist() {
-    final data = {
-      'version': 1,
-      'catalogVersion': kCatalogVersion,
-      'theme': themeMode.name,
-      'exchange': exchange.toJson(),
-      'plan': planConfig.toJson(),
-      'config': config.toJson(),
-      'channels': [for (final channel in channels) channel.toJson()],
-      'scenarios': [for (final scenario in scenarios) scenario.toJson()],
-      'models': [for (final model in models) model.toJson()],
-    };
-    _store.write(_store.encode(data));
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    _store.write(_store.encode(_data()));
+  }
+
+  Map<String, dynamic> _data() => {
+    'version': 1,
+    'catalogVersion': kCatalogVersion,
+    'theme': themeMode.name,
+    'exchange': exchange.toJson(),
+    'plan': planConfig.toJson(),
+    'config': config.toJson(),
+    'channels': [for (final channel in channels) channel.toJson()],
+    'scenarios': [for (final scenario in scenarios) scenario.toJson()],
+    'models': [for (final model in models) model.toJson()],
+  };
+
+  @override
+  void dispose() {
+    _persistTimer?.cancel();
+    super.dispose();
   }
 
   int _gcd(int a, int b) => b == 0 ? a : _gcd(b, a % b);

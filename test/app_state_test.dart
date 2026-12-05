@@ -27,6 +27,17 @@ void main() {
     expect(state.plan.isEmpty, isTrue);
   });
 
+  test('持久化写入可手动 flush', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+    state.setBudget(10);
+    await state.flushPersistence();
+
+    final raw = store.decode(store.read())!;
+    expect((raw['config'] as Map)['budget'], 10);
+  });
+
   test('人民币价格按汇率规则换算并可重算', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();
@@ -78,6 +89,7 @@ void main() {
       state.modelById('glm-5.3')!.copyWith(priceMultiplier: 0.8, hidden: true),
     );
     state.addMixModel('glm-5.3');
+    await state.flushPersistence();
 
     final raw = store.decode(store.read())!;
     raw.remove('catalogVersion');
@@ -99,6 +111,7 @@ void main() {
       state.removeModel(model.id);
     }
     expect(state.models, isEmpty);
+    await state.flushPersistence();
 
     final next = AppState(await AppStore.open())..load();
     expect(next.models, isEmpty);
@@ -120,6 +133,7 @@ void main() {
             note: '自定义备注',
           ),
     );
+    await state.flushPersistence();
 
     final raw = store.decode(store.read())!;
     raw.remove('catalogVersion');
