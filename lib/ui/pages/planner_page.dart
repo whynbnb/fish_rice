@@ -12,6 +12,7 @@ import '../widgets/inputs.dart';
 import 'planner_result.dart';
 import 'quota_card.dart';
 import 'task_turn_card.dart';
+import 'build_estimate_card.dart';
 
 class PlannerPage extends StatelessWidget {
   final AppState state;
@@ -42,6 +43,8 @@ class PlannerPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PlanResultCard(state: state, plan: plan),
+            const SizedBox(height: 16),
+            BuildEstimateCard(state: state),
             const SizedBox(height: 16),
             PlanBreakdownCard(state: state, plan: plan),
             const SizedBox(height: 16),
@@ -77,6 +80,8 @@ class PlannerPage extends StatelessWidget {
                     _BudgetCard(state: state),
                     const SizedBox(height: 16),
                     PlanResultCard(state: state, plan: plan),
+                    const SizedBox(height: 16),
+                    BuildEstimateCard(state: state),
                     const SizedBox(height: 16),
                     _MixCard(state: state),
                     const SizedBox(height: 16),
