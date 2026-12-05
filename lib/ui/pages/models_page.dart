@@ -669,6 +669,8 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _longInput;
   late final TextEditingController _longOutput;
   late final TextEditingController _longCache;
+  late final TextEditingController _goAllowance;
+  late final TextEditingController _goPlusAllowance;
   late final TextEditingController _peak;
   late final TextEditingController _offPeak;
   late final TextEditingController _multiplier;
@@ -710,6 +712,12 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     );
     _longCache = TextEditingController(
       text: tier != null ? _fmtMultiplier(tier.cacheMultiplier) : '1',
+    );
+    _goAllowance = TextEditingController(
+      text: model?.goAllowance != null ? _fmt(model!.goAllowance!) : '',
+    );
+    _goPlusAllowance = TextEditingController(
+      text: model?.goPlusAllowance != null ? _fmt(model!.goPlusAllowance!) : '',
     );
     _channelId = widget.state.channelById(model?.channelId ?? '') != null
         ? model!.channelId
@@ -766,6 +774,8 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _longInput,
       _longOutput,
       _longCache,
+      _goAllowance,
+      _goPlusAllowance,
       _peak,
       _offPeak,
       _multiplier,
@@ -1042,6 +1052,22 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    _SectionLabel(
+                      title: '套餐额度',
+                      trailing: 'USD / 月 · 可留空',
+                      color: const Color(0xFF2FCBAA),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(child: _priceField(_goAllowance, 'Go 额度')),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _priceField(_goPlusAllowance, 'Go Plus 额度'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _note,
                       maxLines: 2,
@@ -1176,6 +1202,8 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
             cacheMultiplier: longCache,
           )
         : null;
+    final goAllowance = parseCompactNumber(_goAllowance.text);
+    final goPlusAllowance = parseCompactNumber(_goPlusAllowance.text);
     final model = ModelSpec(
       id: widget.model?.id ?? widget.state.nextCustomId(),
       name: name,
@@ -1202,6 +1230,10 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       )),
       priceMultiplier: _parseMultiplier(_multiplier),
       longContextTier: tier,
+      goAllowance: goAllowance != null && goAllowance > 0 ? goAllowance : null,
+      goPlusAllowance: goPlusAllowance != null && goPlusAllowance > 0
+          ? goPlusAllowance
+          : null,
       note: _note.text.trim(),
       colorIndex: widget.model?.colorIndex ?? widget.state.nextColorIndex(),
       builtIn: widget.model?.builtIn ?? false,

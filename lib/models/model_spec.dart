@@ -142,6 +142,10 @@ class ModelSpec {
 
   /// 长上下文阶梯价；为 null 表示不区分上下文长度。
   final LongContextTier? longContextTier;
+
+  /// OpenCode Go / Go Plus 的月度美元额度；为空时使用套餐默认额度。
+  final double? goAllowance;
+  final double? goPlusAllowance;
   final String note;
   final int colorIndex;
   final bool builtIn;
@@ -158,6 +162,8 @@ class ModelSpec {
     this.offPeakMultiplier = 1,
     this.priceMultiplier = 1,
     this.longContextTier,
+    this.goAllowance,
+    this.goPlusAllowance,
     this.note = '',
     this.colorIndex = 0,
     this.builtIn = false,
@@ -197,6 +203,9 @@ class ModelSpec {
     double? priceMultiplier,
     LongContextTier? longContextTier,
     bool clearLongContextTier = false,
+    double? goAllowance,
+    double? goPlusAllowance,
+    bool clearAllowances = false,
     String? note,
     int? colorIndex,
     bool? builtIn,
@@ -214,6 +223,10 @@ class ModelSpec {
     longContextTier: clearLongContextTier
         ? null
         : (longContextTier ?? this.longContextTier),
+    goAllowance: clearAllowances ? null : (goAllowance ?? this.goAllowance),
+    goPlusAllowance: clearAllowances
+        ? null
+        : (goPlusAllowance ?? this.goPlusAllowance),
     note: note ?? this.note,
     colorIndex: colorIndex ?? this.colorIndex,
     builtIn: builtIn ?? this.builtIn,
@@ -231,6 +244,8 @@ class ModelSpec {
     'offPeakMultiplier': offPeakMultiplier,
     'priceMultiplier': priceMultiplier,
     'longContextTier': longContextTier?.toJson(),
+    'goAllowance': goAllowance,
+    'goPlusAllowance': goPlusAllowance,
     'note': note,
     'colorIndex': colorIndex,
     'builtIn': builtIn,
@@ -258,6 +273,12 @@ class ModelSpec {
         ? LongContextTier.fromJson(
             (json['longContextTier'] as Map).cast<String, dynamic>(),
           )
+        : null,
+    goAllowance: json['goAllowance'] is num
+        ? (json['goAllowance'] as num).toDouble()
+        : null,
+    goPlusAllowance: json['goPlusAllowance'] is num
+        ? (json['goPlusAllowance'] as num).toDouble()
         : null,
     note: (json['note'] ?? '').toString(),
     colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,

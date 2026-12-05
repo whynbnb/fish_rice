@@ -7,6 +7,7 @@ import '../logic/calculator.dart';
 import '../models/channel.dart';
 import '../models/exchange_rule.dart';
 import '../models/model_spec.dart';
+import '../models/plan_config.dart';
 import '../models/planner_config.dart';
 import '../models/saved_plan.dart';
 import '../services/app_store.dart';
@@ -25,6 +26,7 @@ class AppState extends ChangeNotifier {
   List<SavedPlan> scenarios = [];
   PlannerConfig config = const PlannerConfig();
   ExchangeRule exchange = const ExchangeRule();
+  PlanConfig planConfig = const PlanConfig();
   bool loaded = false;
 
   List<ModelSpec> get visibleModels => [
@@ -47,6 +49,10 @@ class AppState extends ChangeNotifier {
       final rawExchange = data['exchange'];
       if (rawExchange is Map) {
         exchange = ExchangeRule.fromJson(rawExchange.cast<String, dynamic>());
+      }
+      final rawPlan = data['plan'];
+      if (rawPlan is Map) {
+        planConfig = PlanConfig.fromJson(rawPlan.cast<String, dynamic>());
       }
       final rawModels = data['models'];
       if (rawModels is List && rawModels.isNotEmpty) {
@@ -109,6 +115,27 @@ class AppState extends ChangeNotifier {
   void setCurrency(Currency currency) {
     if (config.currency == currency) return;
     config = config.copyWith(currency: currency);
+    _changed();
+  }
+
+  void setPlanTier(PlanTier tier) {
+    if (tier == planConfig.tier) return;
+    final next = switch (tier) {
+      PlanTier.go => PlanConfig.go,
+      PlanTier.goPlus => PlanConfig.goPlus,
+      PlanTier.custom => planConfig.copyWith(tier: PlanTier.custom),
+    };
+    planConfig = next;
+    _changed();
+  }
+
+  void setPlanPrice(double value) {
+    planConfig = planConfig.copyWith(price: value < 0 ? 0 : value);
+    _changed();
+  }
+
+  void setPlanAllowance(double value) {
+    planConfig = planConfig.copyWith(allowance: value < 0 ? 0 : value);
     _changed();
   }
 
@@ -523,6 +550,7 @@ class AppState extends ChangeNotifier {
     channels = defaultChannelCopy();
     config = const PlannerConfig();
     exchange = const ExchangeRule();
+    planConfig = const PlanConfig();
     _changed();
   }
 
@@ -541,6 +569,7 @@ class AppState extends ChangeNotifier {
       'catalogVersion': kCatalogVersion,
       'theme': themeMode.name,
       'exchange': exchange.toJson(),
+      'plan': planConfig.toJson(),
       'config': config.toJson(),
       'channels': [for (final channel in channels) channel.toJson()],
       'scenarios': [for (final scenario in scenarios) scenario.toJson()],

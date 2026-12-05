@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/inputs.dart';
 import 'planner_result.dart';
+import 'quota_card.dart';
 
 class PlannerPage extends StatelessWidget {
   final AppState state;
@@ -31,6 +32,8 @@ class PlannerPage extends StatelessWidget {
             _MixCard(state: state),
             const SizedBox(height: 16),
             _ParamsCard(state: state),
+            const SizedBox(height: 16),
+            QuotaCard(state: state),
           ],
         );
 
@@ -77,6 +80,8 @@ class PlannerPage extends StatelessWidget {
                     _ParamsCard(state: state),
                     const SizedBox(height: 16),
                     PlanBreakdownCard(state: state, plan: plan),
+                    const SizedBox(height: 16),
+                    QuotaCard(state: state),
                   ],
                 ],
               ),

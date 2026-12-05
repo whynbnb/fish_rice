@@ -280,6 +280,30 @@ double effectiveUnitCost(ModelSpec model, PlannerConfig config) {
   return profile.unitCostPerMillion;
 }
 
+/// 一个「单位」（一条请求或一个任务）的成本、token 与轮次。
+class UnitEstimate {
+  final double cost;
+  final double tokens;
+  final double turns;
+
+  const UnitEstimate({
+    required this.cost,
+    required this.tokens,
+    required this.turns,
+  });
+
+  bool get isValid => cost > 0 && tokens > 0;
+}
+
+UnitEstimate estimateUnit(ModelSpec model, PlannerConfig config) {
+  final profile = _profileFor(model, config);
+  return UnitEstimate(
+    cost: profile.cost,
+    tokens: profile.totalTokens,
+    turns: profile.turns,
+  );
+}
+
 PlanResult computePlan({
   required PlannerConfig config,
   required List<ModelSpec> models,
