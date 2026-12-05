@@ -48,8 +48,26 @@ void main() {
     expect(points[2].unitCost, lessThan(points[0].unitCost));
   });
 
-  test('输入长度跨过阈值后单价跳升并标记长上下文', () {
-    final points = contextSensitivity(
+  test('开启逐轮缓存曲线时缓存率扫描仍然生效', () {
+    final curved = config().copyWith(
+      calcMode: CalcMode.perTask,
+      turnsPerTask: 5,
+      contextGrowthPerTurn: 1000,
+      cacheCurveEnabled: true,
+      firstTurnCacheHitRate: 0.2,
+      steadyCacheHitRate: 0.9,
+    );
+    final points = cacheSensitivity(
+      model: model,
+      config: curved,
+      rates: const [0, 0.5, 1],
+    );
+
+    expect(points[0].tokens, lessThan(points[1].tokens));
+    expect(points[1].tokens, lessThan(points[2].tokens));
+  });
+
+  test('输入长度跨过阈值后单价跳升并标记长上下文', () {    final points = contextSensitivity(
       model: model,
       config: config(),
       inputs: const [50000, 200000],

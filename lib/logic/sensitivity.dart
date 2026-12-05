@@ -52,6 +52,9 @@ CacheSensitivityPoint _cachePoint(
   final next = config.copyWith(
     budget: budget,
     cacheHitRate: rate.clamp(0.0, 1.0),
+    // 逐轮缓存曲线开启时固定 cacheHitRate 不会参与计算，
+    // 这里扫描的是固定命中率，因此需要显式关闭曲线。
+    cacheCurveEnabled: false,
     mix: [MixEntry(modelId: model.id, weight: 1)],
   );
   final plan = computePlan(config: next, models: [model]);
