@@ -829,16 +829,19 @@ class _MixCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (totalWeight > 0 && (totalWeight - 1).abs() > 0.01) ...[
-                const SizedBox(width: 10),
-                Pill(
-                  text: '权重合计 ${formatPercent(totalWeight, decimals: 0)}',
-                  color: scheme.secondary,
-                  icon: Icons.info_outline_rounded,
-                ),
-              ],
             ],
           ),
+          if (entries.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '权重只表示相对比例，会按总和自动归一化为实际份额。',
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.45,
+                color: scheme.onSurface.withValues(alpha: 0.42),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -972,7 +975,7 @@ class _MixRow extends StatelessWidget {
           Row(
             children: [
               Text(
-                '权重 ${(entry.weight * 100).round()}%',
+                '相对权重 ${(entry.weight * 100).round()}%',
                 style: TextStyle(
                   fontSize: 10.5,
                   color: scheme.onSurface.withValues(alpha: 0.4),
