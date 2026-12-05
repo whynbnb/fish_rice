@@ -18,8 +18,6 @@ class AppStore {
 
   Future<bool> write(String value) => _prefs.setString(_key, value);
 
-  Future<bool> clear() => _prefs.remove(_key);
-
   String encode(Map<String, dynamic> data) => jsonEncode(data);
 
   Map<String, dynamic>? decode(String? raw) {

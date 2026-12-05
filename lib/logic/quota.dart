@@ -100,12 +100,9 @@ QuotaEstimate computeQuota({
 
 /// 按每天匀速使用时，Go 的 5 小时 / 每周 / 每月窗口与超额成本估算。
 class UsageSimulation {
-  final double dailyTasks;
-  final int dailyWindows;
   final double dailySpend;
   final double fiveHourLimitPerDay;
   final double weeklyLimitPerDay;
-  final double monthlyLimitPerDay;
   final double coveredDailySpend;
   final double overflowDailySpend;
   final double sustainableTasksPerDay;
@@ -122,12 +119,9 @@ class UsageSimulation {
   final double savings;
 
   const UsageSimulation({
-    required this.dailyTasks,
-    required this.dailyWindows,
     required this.dailySpend,
     required this.fiveHourLimitPerDay,
     required this.weeklyLimitPerDay,
-    required this.monthlyLimitPerDay,
     required this.coveredDailySpend,
     required this.overflowDailySpend,
     required this.sustainableTasksPerDay,
@@ -185,12 +179,9 @@ UsageSimulation simulateUsage(QuotaEstimate quota, PlanConfig plan) {
       : coveredDailySpend / unitCost;
 
   return UsageSimulation(
-    dailyTasks: dailyTasks,
-    dailyWindows: windows,
     dailySpend: dailySpend,
     fiveHourLimitPerDay: fiveHourLimitPerDay,
     weeklyLimitPerDay: weeklyLimitPerDay,
-    monthlyLimitPerDay: monthlyLimitPerDay,
     coveredDailySpend: coveredDailySpend,
     overflowDailySpend: overflowDailySpend,
     sustainableTasksPerDay: sustainableTasksPerDay,

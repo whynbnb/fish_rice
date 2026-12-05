@@ -64,12 +64,10 @@ class PlanResult {
   final double compactionCost;
   final int days;
   final double dailyTokens;
-  final double dailyTasks;
   final double blendedUnitCost;
   final double blendedMultiplier;
   final double cacheSavings;
   final CalcMode mode;
-  final int turnsPerTask;
 
   const PlanResult({
     required this.usages,
@@ -85,24 +83,15 @@ class PlanResult {
     required this.compactionCost,
     required this.days,
     required this.dailyTokens,
-    required this.dailyTasks,
     required this.blendedUnitCost,
     required this.blendedMultiplier,
     required this.cacheSavings,
     required this.mode,
-    required this.turnsPerTask,
   });
 
   bool get isEmpty => totalTokens <= 0 && freeModels.isEmpty;
 
   double get cacheHitRate => totalInput <= 0 ? 0 : totalCached / totalInput;
-
-  /// 每个模型平均每条请求的 token 数（用于展示）。
-  double get tokensPerRequest =>
-      totalRequests <= 0 ? 0 : totalTokens / totalRequests;
-
-  /// 每个任务平均消耗的 token 数。
-  double get tokensPerTask => totalTasks <= 0 ? 0 : totalTokens / totalTasks;
 }
 
 /// 价格系数：峰谷时段加权后，再应用模型倍率。
@@ -133,10 +122,6 @@ double maxContextTokens(PlannerConfig config) {
 /// 当前口径下，模型实际使用的价目表（含长上下文档位）。
 TokenPricing resolvedPricing(ModelSpec model, PlannerConfig config) =>
     model.pricingFor(config.currency, inputTokens: maxContextTokens(config));
-
-/// 当前口径是否触发模型的长上下文档位。
-bool usesLongContextPricing(ModelSpec model, PlannerConfig config) =>
-    model.usesLongContext(maxContextTokens(config));
 
 /// 按任务模式下，一个任务累计发送的输入 token 数（不含缓存折算）。
 double sessionInputTokens(PlannerConfig config) {
@@ -390,22 +375,12 @@ class UnitEstimate {
   final double cost;
   final double tokens;
   final double turns;
-  final double inputTokens;
-  final double outputTokens;
-  final double cachedTokens;
-  final double cacheHitRate;
 
   const UnitEstimate({
     required this.cost,
     required this.tokens,
     required this.turns,
-    this.inputTokens = 0,
-    this.outputTokens = 0,
-    this.cachedTokens = 0,
-    this.cacheHitRate = 0,
   });
-
-  bool get isValid => tokens > 0;
 }
 
 UnitEstimate estimateUnit(ModelSpec model, PlannerConfig config) {
@@ -414,12 +389,6 @@ UnitEstimate estimateUnit(ModelSpec model, PlannerConfig config) {
     cost: profile.cost,
     tokens: profile.totalTokens,
     turns: profile.turns,
-    inputTokens: profile.inputTokens,
-    outputTokens: profile.outputTokens,
-    cachedTokens: profile.cachedTokens,
-    cacheHitRate: profile.inputTokens <= 0
-        ? 0
-        : profile.cachedTokens / profile.inputTokens,
   );
 }
 
@@ -578,16 +547,12 @@ PlanResult computePlan({
     compactionCost: compactionCost,
     days: days,
     dailyTokens: totalTokens / days,
-    dailyTasks: totalTasks / days,
     blendedUnitCost: totalTokens > 0 ? totalSpend / totalTokens * 1e6 : 0,
     blendedMultiplier: totalTokens > 0
         ? sum((u) => u.multiplier * u.totalTokens) / totalTokens
         : 0,
     cacheSavings: cacheSavings,
     mode: config.calcMode,
-    turnsPerTask: config.calcMode == CalcMode.perTask
-        ? math.max(1, config.turnsPerTask)
-        : 1,
   );
 }
 

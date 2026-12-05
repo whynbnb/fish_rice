@@ -369,7 +369,7 @@ class _ScenarioCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            _AllocationBar(plan: plan, currency: currency),
+            _AllocationBar(plan: plan),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -443,9 +443,8 @@ class _MiniMetric extends StatelessWidget {
 
 class _AllocationBar extends StatelessWidget {
   final PlanResult plan;
-  final Currency currency;
 
-  const _AllocationBar({required this.plan, required this.currency});
+  const _AllocationBar({required this.plan});
 
   @override
   Widget build(BuildContext context) {

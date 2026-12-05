@@ -56,8 +56,7 @@ void main() {
     expect(plan.mode, CalcMode.perTask);
     expect(plan.totalTasks, closeTo(10 / expectedCost, 0.01));
     expect(plan.totalRequests, closeTo(10 / expectedCost * 5, 0.05));
-    expect(plan.dailyTasks, closeTo(plan.totalTasks / 30, 1e-9));
-    expect(plan.tokensPerTask, closeTo(15500, 0.5));
+    expect(plan.totalTokens / plan.totalTasks, closeTo(15500, 0.5));
   });
 
   test('上下文压缩降低累计输入与总成本', () {

@@ -40,14 +40,6 @@ class TokenPricing {
 
   static const zero = TokenPricing(cacheInput: 0, input: 0, output: 0);
 
-  TokenPricing times(double factor) => TokenPricing(
-    cacheInput: cacheInput * factor,
-    cacheWrite: cacheWrite * factor,
-    cacheWriteLong: cacheWriteLong * factor,
-    input: input * factor,
-    output: output * factor,
-  );
-
   /// 选择短时或长时缓存写入价，长时价缺失时回退到短时价。
   double writePrice({bool extended = false}) =>
       extended && cacheWriteLong > 0 ? cacheWriteLong : cacheWrite;
@@ -188,12 +180,6 @@ class ModelSpec {
 
   bool usesLongContext(double inputTokens) =>
       longContextTier?.matches(inputTokens) ?? false;
-
-  TokenPricing pricingWithPeak(Currency currency, double peakShare) {
-    final pricing = pricingFor(currency);
-    final factor = 1 + (peakMultiplier - 1) * peakShare;
-    return pricing.times(factor);
-  }
 
   ModelSpec copyWith({
     String? id,

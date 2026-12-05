@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../core/format.dart';
 import '../data/call_profiles.dart';
 import '../data/default_models.dart';
 import '../logic/calculator.dart';
@@ -29,7 +28,6 @@ class AppState extends ChangeNotifier {
   PlannerConfig config = const PlannerConfig();
   ExchangeRule exchange = const ExchangeRule();
   PlanConfig planConfig = const PlanConfig();
-  bool loaded = false;
   int _revision = 0;
   PlanResult? _planCache;
   int _planRevision = -1;
@@ -113,7 +111,6 @@ class AppState extends ChangeNotifier {
       // 本地数据损坏或字段类型异常时回退到默认状态，避免启动崩溃。
       _resetInMemory();
     }
-    loaded = true;
     _revision++;
     notifyListeners();
   }
@@ -753,10 +750,6 @@ class AppState extends ChangeNotifier {
   void resetAll() {
     _resetInMemory();
     _changed();
-  }
-
-  String describeBudget() {
-    return formatMoney(config.budget, config.currency);
   }
 
   void _changed() {

@@ -11,14 +11,6 @@ String formatTokens(double value) {
 }
 
 /// 带千分位的完整 token 数字，用于明细。
-String formatTokensExact(double value) {
-  if (!value.isFinite || value <= 0) return '0';
-  if (value >= 1e9) return '${_trim(value / 1e9, 3)}B';
-  if (value >= 1e6) return '${_trim(value / 1e6, 2)}M';
-  if (value >= 1e3) return '${_trim(value / 1e3, 1)}K';
-  return number(value);
-}
-
 String number(double value, {int decimals = 0}) {
   final fixed = value.toStringAsFixed(decimals);
   final parts = fixed.split('.');
