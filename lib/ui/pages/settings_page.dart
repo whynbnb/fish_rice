@@ -55,15 +55,14 @@ class SettingsPage extends StatelessWidget {
                   Text(
                     '设置',
                     style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                          fontSize:
-                              MediaQuery.sizeOf(context).width > 700 ? 32 : 27,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.8,
-                        ),
+                      fontSize: MediaQuery.sizeOf(context).width > 700
+                          ? 32
+                          : 27,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.8,
+                    ),
                   ),
-                  const InfoHint(
-                    message: '价格、预算、混搭和主题都只保存在本机，不会上传。',
-                  ),
+                  const InfoHint(message: '价格、预算、混搭和主题都只保存在本机，不会上传。'),
                 ],
               ),
               const SizedBox(height: 20),
@@ -156,14 +155,8 @@ class _PreferenceCard extends StatelessWidget {
             width: double.infinity,
             child: SegmentedButton<Currency>(
               segments: const [
-                ButtonSegment(
-                  value: Currency.usd,
-                  label: Text('美元 USD'),
-                ),
-                ButtonSegment(
-                  value: Currency.cny,
-                  label: Text('人民币 CNY'),
-                ),
+                ButtonSegment(value: Currency.usd, label: Text('美元 USD')),
+                ButtonSegment(value: Currency.cny, label: Text('人民币 CNY')),
               ],
               selected: {state.currency},
               showSelectedIcon: false,
@@ -171,7 +164,6 @@ class _PreferenceCard extends StatelessWidget {
                   state.setCurrency(selection.first),
             ),
           ),
-
         ],
       ),
     );
@@ -216,9 +208,7 @@ class _ExchangeCardState extends State<_ExchangeCard> {
 
   String _fmt(double value) {
     final text = value.toStringAsFixed(4);
-    return text
-        .replaceAll(RegExp(r'0+$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
   String _fmtFixed(double value, int decimals) {
@@ -255,9 +245,7 @@ class _ExchangeCardState extends State<_ExchangeCard> {
     final count = widget.state.applyExchangeToModels();
     final rate = _fmt(widget.state.exchange.rate);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('已按 1 USD = $rate CNY 重算 $count 个模型'),
-      ),
+      SnackBar(content: Text('已按 1 USD = $rate CNY 重算 $count 个模型')),
     );
     setState(() {});
   }
@@ -283,8 +271,9 @@ class _ExchangeCardState extends State<_ExchangeCard> {
                 child: TextField(
                   controller: _rate,
                   focusNode: _focus,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: '1 USD 可兑换',
                     suffixText: 'CNY',
@@ -388,10 +377,7 @@ class _DataCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
-            title: '数据',
-            hint: '模型价格和预算方案保存在本地，卸载应用会一并清除。',
-          ),
+          const SectionHeader(title: '数据', hint: '模型价格和预算方案保存在本地，卸载应用会一并清除。'),
           const SizedBox(height: 14),
           _ActionRow(
             icon: Icons.restore_rounded,
@@ -606,23 +592,21 @@ class _FormulaCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
-            title: '怎么算的',
-            hint: '所有结果都由下面的公式直接计算，没有隐藏系数。',
-          ),
+          const SectionHeader(title: '怎么算的', hint: '所有结果都由下面的公式直接计算，没有隐藏系数。'),
           const SizedBox(height: 14),
           _FormulaLine(
             label: '输入有效单价',
-            formula: 'cache × p_cache + (1 - cache) × p_in',
+            formula: 'cache × p_cache + (1 - cache) × [(1 - write) × p_in + write × p_write]',
+          ),
+          _FormulaLine(
+            label: '价格系数',
+            formula: '(峰占比 × 峰时倍数 + 谷占比 × 谷时倍数 + 平占比) × 模型倍率',
           ),
           _FormulaLine(
             label: '每条请求成本',
             formula: '(in × 输入有效单价 + out × p_out) / 1M',
           ),
-          _FormulaLine(
-            label: '可用 token',
-            formula: '预算 ÷ 混合单价 × 1M',
-          ),
+          _FormulaLine(label: '可用 token', formula: '预算 ÷ 混合单价 × 1M'),
           _FormulaLine(
             label: '倍率',
             formula: '模型混合单价 ÷ DeepSeek 混合单价',
@@ -630,7 +614,7 @@ class _FormulaCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '峰时价格 = 平时价格 × 峰时倍数，再按峰时占比加权。混搭时预算或用量按权重归一化分配。',
+            '峰时价格 = 平时价格 × 峰时倍数，再按峰时占比加权。未命中输入中 write 比例按缓存写入价计费。混搭时预算或用量按权重归一化分配。',
             style: TextStyle(
               fontSize: 10.5,
               height: 1.5,

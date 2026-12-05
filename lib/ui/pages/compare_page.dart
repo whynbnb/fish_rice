@@ -363,7 +363,8 @@ class _CompareRow extends StatelessWidget {
             ),
             const Spacer(),
             Text(
-              '每天 ${formatTokens(entry.result.dailyTokens)}',
+              '${entry.result.days <= 1 ? '共' : '每天'} '
+              '${formatTokens(entry.result.dailyTokens)}',
               style: TextStyle(
                 fontSize: 10.5,
                 color: scheme.onSurface.withValues(alpha: 0.45),
@@ -392,7 +393,8 @@ class _PriceTable extends StatelessWidget {
         children: [
           SectionHeader(
             title: '有效单价',
-            hint: '已代入缓存命中率与峰时占比，单位为 ${config.currency.code} / 百万 token。',
+            hint:
+                '混合单价已代入缓存命中率与峰时占比；前三列为当前档位的基础单价，单位为 ${config.currency.code} / 百万 token。',
           ),
           const SizedBox(height: 14),
           _PriceHeaderRow(currency: config.currency),

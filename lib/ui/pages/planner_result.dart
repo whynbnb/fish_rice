@@ -213,9 +213,11 @@ class PlanResultCard extends StatelessWidget {
             plan.mode == CalcMode.perTask
                 ? '≈ ${formatTokens(plan.totalTasks)} 个任务 · '
                       '${formatTokens(plan.totalRequests)} 轮 · '
-                      '每天 ${formatTokens(plan.dailyTokens)} tokens'
+                      '${config.periodDays <= 0 ? '共' : '每天'} '
+                      '${formatTokens(plan.dailyTokens)} tokens'
                 : '≈ ${formatTokens(plan.totalRequests)} 次请求 · '
-                      '每天 ${formatTokens(plan.dailyTokens)} tokens',
+                      '${config.periodDays <= 0 ? '共' : '每天'} '
+                      '${formatTokens(plan.dailyTokens)} tokens',
             style: TextStyle(
               fontSize: 12.5,
               color: Colors.white.withValues(alpha: 0.62),
