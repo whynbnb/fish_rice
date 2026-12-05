@@ -74,6 +74,9 @@ void main() {
     expect(state.modelById('glm-5.3')!.peakMultiplier, 1);
     expect(state.modelById('gemini-4-argon')!.peakMultiplier, 1);
     expect(state.modelById('deepseek-v4.1-flash')!.peakMultiplier, 2);
+    expect(state.modelById('deepseek-v4.1-flash')!.offPeakMultiplier, 0.5);
+    expect(state.modelById('deepseek-v4-pro')!.offPeakMultiplier, 0.5);
+    expect(state.modelById('glm-5.3')!.offPeakMultiplier, 1);
     expect(state.modelById('gemini-4-argon')!.usd.input, 4);
     expect(state.modelById('glm-5.4')!.note, contains('2026-12-03'));
 
@@ -181,6 +184,28 @@ void main() {
     expect(identical(state.planTokenRange, range), isFalse);
     expect(identical(state.comparisonPlans, compare), isFalse);
     expect(identical(state.scenarioPlans, scenarios), isFalse);
+  });
+
+  test('模型库升级应用新谷时价格并保留自定义', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await AppStore.open();
+    final state = AppState(store)..load();
+    state.saveModel(
+      state.modelById(kBaseModelId)!.copyWith(offPeakMultiplier: 1),
+    );
+    state.saveModel(
+      state.modelById('glm-5.3')!.copyWith(offPeakMultiplier: 0.8),
+    );
+    await state.flushPersistence();
+
+    final raw = store.decode(store.read())!;
+    raw.remove('catalogVersion');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('fish_rice.data.v2', store.encode(raw));
+
+    final next = AppState(await AppStore.open())..load();
+    expect(next.modelById(kBaseModelId)!.offPeakMultiplier, 0.5);
+    expect(next.modelById('glm-5.3')!.offPeakMultiplier, 0.8);
   });
 
   test('隐藏模型后计划与混搭同步移除', () async {

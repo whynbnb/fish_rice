@@ -14,7 +14,7 @@ import '../models/saved_plan.dart';
 import '../services/app_store.dart';
 
 /// 内置模型库的数据版本。升级后会在启动时合并一次新数据。
-const int kCatalogVersion = 4;
+const int kCatalogVersion = 5;
 
 class AppState extends ChangeNotifier {
   AppState(this._store);
@@ -722,7 +722,11 @@ class AppState extends ChangeNotifier {
           cny: base.cny,
           usd: base.usd,
           peakMultiplier: base.peakMultiplier,
-          offPeakMultiplier: old.offPeakMultiplier,
+          // 旧数据默认谷时倍数为 1；如果用户没有改过，就让新快照的
+          // 谷时价格生效，改过的值继续保留。
+          offPeakMultiplier: old.offPeakMultiplier == 1
+              ? base.offPeakMultiplier
+              : old.offPeakMultiplier,
           priceMultiplier: old.priceMultiplier,
           longContextTier: base.longContextTier,
           goAllowance: old.goAllowance,
