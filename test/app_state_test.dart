@@ -251,6 +251,19 @@ void main() {
     expect(state.scenarios.length, 1);
   });
 
+  test('重置全部设置会清空方案', () async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(await AppStore.open())..load();
+    state.setBudget(100);
+    state.saveCurrentScenario();
+    expect(state.scenarios, isNotEmpty);
+
+    state.resetAll();
+    expect(state.scenarios, isEmpty);
+    expect(state.config.budget, 0);
+    expect(state.models.length, 31);
+  });
+
   test('自定义渠道，删除后模型回到默认渠道', () async {
     SharedPreferences.setMockInitialValues({});
     final state = AppState(await AppStore.open())..load();

@@ -651,6 +651,7 @@ class AppState extends ChangeNotifier {
     themeMode = ThemeMode.system;
     models = defaultModelCopy();
     channels = defaultChannelCopy();
+    scenarios = [];
     config = const PlannerConfig();
     exchange = const ExchangeRule();
     planConfig = const PlanConfig();
