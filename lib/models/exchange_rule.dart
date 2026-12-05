@@ -39,6 +39,13 @@ class ExchangeRule {
     output: convert(usd.output),
   );
 
+  /// 把任意币种金额换算回美元，用于跨币种比较。
+  double toUsd(double value, Currency currency) {
+    if (currency == Currency.usd) return value;
+    final safeRate = rate <= 0 || !rate.isFinite ? deepSeekAnchor : rate;
+    return value / safeRate;
+  }
+
   ExchangeRule copyWith({double? rate, int? decimals}) => ExchangeRule(
     rate: rate ?? this.rate,
     decimals: decimals ?? this.decimals,

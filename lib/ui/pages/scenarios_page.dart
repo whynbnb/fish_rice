@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../logic/calculator.dart';
+import '../../models/exchange_rule.dart';
 import '../../models/model_spec.dart';
 import '../../models/saved_plan.dart';
 import '../../state/app_state.dart';
@@ -48,9 +49,7 @@ class ScenariosPage extends StatelessWidget {
                       children: [
                         Text(
                           '方案',
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
+                          style: Theme.of(context).textTheme.displaySmall
                               ?.copyWith(
                                 fontSize: wide ? 32 : 27,
                                 fontWeight: FontWeight.w700,
@@ -58,8 +57,7 @@ class ScenariosPage extends StatelessWidget {
                               ),
                         ),
                         const InfoHint(
-                          message:
-                              '把当前规划器的预算、缓存率、写入占比和混搭保存为方案，多个方案可以并排对比。',
+                          message: '把当前规划器的预算、缓存率、写入占比和混搭保存为方案，多个方案可以并排对比。',
                         ),
                       ],
                     ),
@@ -67,9 +65,8 @@ class ScenariosPage extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () {
                       final name = state.saveCurrentScenario();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('已保存方案：$name')),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('已保存方案：$name')));
                     },
                     icon: const Icon(Icons.bookmark_add_rounded, size: 18),
                     label: Text(wide ? '保存当前方案' : '保存当前'),
@@ -110,6 +107,7 @@ class ScenariosPage extends StatelessWidget {
                   _ComparisonTable(
                     plans: plans,
                     results: results,
+                    exchange: state.exchange,
                   ),
                 ],
               ],
@@ -123,9 +121,8 @@ class ScenariosPage extends StatelessWidget {
   void _load(BuildContext context, SavedPlan plan) {
     state.applyScenario(plan.id);
     onOpenPlanner();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('已载入「${plan.name}」')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('已载入「${plan.name}」')));
   }
 
   Future<void> _rename(BuildContext context, SavedPlan plan) async {
@@ -195,10 +192,7 @@ class _EmptyScenarios extends StatelessWidget {
                 color: Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(width: 8),
-              Text(
-                '还没有保存的方案',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('还没有保存的方案', style: Theme.of(context).textTheme.titleMedium),
             ],
           ),
           const SizedBox(height: 10),
@@ -206,13 +200,11 @@ class _EmptyScenarios extends StatelessWidget {
             '在规划器里调整预算、缓存率和混搭后，点右上角「保存当前方案」。'
             '保存多个 95% / 98% 缓存、1:3 / 1:1 混搭的方案，就能在这里并排对比。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11.5,
-                  height: 1.6,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.55),
-                ),
+              fontSize: 11.5,
+              height: 1.6,
+              color: Theme.of(context).colorScheme.onSurface
+                  .withValues(alpha: 0.55),
+            ),
           ),
         ],
       ),
@@ -302,7 +294,8 @@ class _ScenarioCard extends StatelessWidget {
               ),
               if (config.cacheWriteShare > 0)
                 Pill(
-                  text: '写入 ${formatPercent(config.cacheWriteShare, decimals: 0)}',
+                  text:
+                      '写入 ${formatPercent(config.cacheWriteShare, decimals: 0)}',
                   color: const Color(0xFFB08CFF),
                 ),
               Pill(
@@ -310,10 +303,7 @@ class _ScenarioCard extends StatelessWidget {
                 color: scheme.primary,
                 outlined: true,
               ),
-              Pill(
-                text: formatMoney(config.budget, currency),
-                outlined: true,
-              ),
+              Pill(text: formatMoney(config.budget, currency), outlined: true),
             ],
           ),
           const SizedBox(height: 14),
@@ -336,10 +326,7 @@ class _ScenarioCard extends StatelessWidget {
                 ),
                 const Padding(
                   padding: EdgeInsets.only(left: 5, bottom: 4),
-                  child: Text(
-                    'tokens',
-                    style: TextStyle(fontSize: 11),
-                  ),
+                  child: Text('tokens', style: TextStyle(fontSize: 11)),
                 ),
               ],
             ),
@@ -473,9 +460,10 @@ class _AllocationBar extends StatelessWidget {
                   Expanded(
                     flex: total <= 0
                         ? 1
-                        : (usage.totalTokens / total * 1000)
-                            .round()
-                            .clamp(1, 1000),
+                        : (usage.totalTokens / total * 1000).round().clamp(
+                            1,
+                            1000,
+                          ),
                     child: Container(
                       color: AppColors.modelColor(
                         usage.model.colorIndex,
@@ -508,19 +496,14 @@ class _AllocationBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  Text(
-                    usage.model.name,
-                    style: const TextStyle(fontSize: 10),
-                  ),
+                  Text(usage.model.name, style: const TextStyle(fontSize: 10)),
                   const SizedBox(width: 4),
                   Text(
                     formatTokens(usage.totalTokens),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
+                      color: Theme.of(context).colorScheme.onSurface
                           .withValues(alpha: 0.55),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -537,10 +520,12 @@ class _AllocationBar extends StatelessWidget {
 class _ComparisonTable extends StatelessWidget {
   final List<SavedPlan> plans;
   final Map<String, PlanResult> results;
+  final ExchangeRule exchange;
 
   const _ComparisonTable({
     required this.plans,
     required this.results,
+    required this.exchange,
   });
 
   @override
@@ -569,12 +554,13 @@ class _ComparisonTable extends StatelessWidget {
             formatUnitPrice(plan.blendedUnitCost, currency),
         score: (plan) => plan.blendedUnitCost,
         lowerIsBetter: true,
+        monetary: true,
       ),
       _Metric(
         label: '缓存省下',
-        value: (plan, currency) =>
-            formatMoney(plan.cacheSavings, currency),
+        value: (plan, currency) => formatMoney(plan.cacheSavings, currency),
         score: (plan) => plan.cacheSavings,
+        monetary: true,
       ),
     ];
 
@@ -640,12 +626,12 @@ class _ComparisonTable extends StatelessWidget {
                           plans: plans,
                           results: results,
                           columnWidth: columnWidth,
+                          exchange: exchange,
                         ),
                       ),
                       Divider(
                         height: 1,
-                        color:
-                            scheme.outlineVariant.withValues(alpha: 0.25),
+                        color: scheme.outlineVariant.withValues(alpha: 0.25),
                       ),
                     ],
                   ],
@@ -665,11 +651,15 @@ class _Metric {
   final double Function(PlanResult plan) score;
   final bool lowerIsBetter;
 
+  /// 金额类指标在比较最优项时需要先换算到同一币种。
+  final bool monetary;
+
   const _Metric({
     required this.label,
     required this.value,
     required this.score,
     this.lowerIsBetter = false,
+    this.monetary = false,
   });
 }
 
@@ -678,20 +668,30 @@ class _MetricRow extends StatelessWidget {
   final List<SavedPlan> plans;
   final Map<String, PlanResult> results;
   final double columnWidth;
+  final ExchangeRule exchange;
 
   const _MetricRow({
     required this.metric,
     required this.plans,
     required this.results,
     required this.columnWidth,
+    required this.exchange,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    double scoreOf(int index) {
+      final plan = results[plans[index].id]!;
+      final raw = metric.score(plan);
+      return metric.monetary
+          ? exchange.toUsd(raw, plans[index].config.currency)
+          : raw;
+    }
+
     final scores = [
-      for (final plan in plans)
-        results[plan.id]!.isEmpty ? null : metric.score(results[plan.id]!),
+      for (var i = 0; i < plans.length; i++)
+        results[plans[i].id]!.isEmpty ? null : scoreOf(i),
     ];
     final valid = scores.whereType<double>();
     double? best;
@@ -719,7 +719,8 @@ class _MetricRow extends StatelessWidget {
             child: Builder(
               builder: (context) {
                 final plan = results[plans[i].id]!;
-                final isBest = best != null &&
+                final isBest =
+                    best != null &&
                     scores[i] != null &&
                     (scores[i]! - best).abs() < 1e-9;
                 final text = plan.isEmpty
