@@ -497,6 +497,12 @@ class _ModelCard extends StatelessWidget {
                         text: '倍率 ${formatMultiplier(model.priceMultiplier)}',
                         color: scheme.secondary,
                       ),
+                    if (model.contextWindow != null)
+                      Pill(
+                        text: '上下文 ${formatTokens(model.contextWindow!)}',
+                        color: scheme.primary,
+                        outlined: true,
+                      ),
                     if (model.longContextTier?.isActive ?? false)
                       Pill(
                         text: _longContextLabel(model.longContextTier!),
@@ -671,6 +677,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
   late final TextEditingController _longCache;
   late final TextEditingController _goAllowance;
   late final TextEditingController _goPlusAllowance;
+  late final TextEditingController _contextWindow;
   late final TextEditingController _peak;
   late final TextEditingController _offPeak;
   late final TextEditingController _multiplier;
@@ -718,6 +725,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
     );
     _goPlusAllowance = TextEditingController(
       text: model?.goPlusAllowance != null ? _fmt(model!.goPlusAllowance!) : '',
+    );
+    _contextWindow = TextEditingController(
+      text: model?.contextWindow != null ? _fmt(model!.contextWindow!) : '',
     );
     _channelId = widget.state.channelById(model?.channelId ?? '') != null
         ? model!.channelId
@@ -776,6 +786,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       _longCache,
       _goAllowance,
       _goPlusAllowance,
+      _contextWindow,
       _peak,
       _offPeak,
       _multiplier,
@@ -1067,6 +1078,18 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _priceField(
+                            _contextWindow,
+                            '上下文窗口',
+                            suffix: 'tokens',
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _note,
@@ -1204,6 +1227,7 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
         : null;
     final goAllowance = parseCompactNumber(_goAllowance.text);
     final goPlusAllowance = parseCompactNumber(_goPlusAllowance.text);
+    final contextWindow = parseCompactNumber(_contextWindow.text);
     final model = ModelSpec(
       id: widget.model?.id ?? widget.state.nextCustomId(),
       name: name,
@@ -1233,6 +1257,9 @@ class _ModelEditorDialogState extends State<ModelEditorDialog> {
       goAllowance: goAllowance != null && goAllowance > 0 ? goAllowance : null,
       goPlusAllowance: goPlusAllowance != null && goPlusAllowance > 0
           ? goPlusAllowance
+          : null,
+      contextWindow: contextWindow != null && contextWindow > 0
+          ? contextWindow
           : null,
       note: _note.text.trim(),
       colorIndex: widget.model?.colorIndex ?? widget.state.nextColorIndex(),

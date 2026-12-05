@@ -146,6 +146,9 @@ class ModelSpec {
   /// OpenCode Go / Go Plus 的月度美元额度；为空时使用套餐默认额度。
   final double? goAllowance;
   final double? goPlusAllowance;
+
+  /// 上下文窗口，单位 token；为空表示未知。
+  final double? contextWindow;
   final String note;
   final int colorIndex;
   final bool builtIn;
@@ -164,6 +167,7 @@ class ModelSpec {
     this.longContextTier,
     this.goAllowance,
     this.goPlusAllowance,
+    this.contextWindow,
     this.note = '',
     this.colorIndex = 0,
     this.builtIn = false,
@@ -205,7 +209,9 @@ class ModelSpec {
     bool clearLongContextTier = false,
     double? goAllowance,
     double? goPlusAllowance,
+    double? contextWindow,
     bool clearAllowances = false,
+    bool clearContextWindow = false,
     String? note,
     int? colorIndex,
     bool? builtIn,
@@ -227,6 +233,9 @@ class ModelSpec {
     goPlusAllowance: clearAllowances
         ? null
         : (goPlusAllowance ?? this.goPlusAllowance),
+    contextWindow: clearContextWindow
+        ? null
+        : (contextWindow ?? this.contextWindow),
     note: note ?? this.note,
     colorIndex: colorIndex ?? this.colorIndex,
     builtIn: builtIn ?? this.builtIn,
@@ -246,6 +255,7 @@ class ModelSpec {
     'longContextTier': longContextTier?.toJson(),
     'goAllowance': goAllowance,
     'goPlusAllowance': goPlusAllowance,
+    'contextWindow': contextWindow,
     'note': note,
     'colorIndex': colorIndex,
     'builtIn': builtIn,
@@ -279,6 +289,9 @@ class ModelSpec {
         : null,
     goPlusAllowance: json['goPlusAllowance'] is num
         ? (json['goPlusAllowance'] as num).toDouble()
+        : null,
+    contextWindow: json['contextWindow'] is num
+        ? (json['contextWindow'] as num).toDouble()
         : null,
     note: (json['note'] ?? '').toString(),
     colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,

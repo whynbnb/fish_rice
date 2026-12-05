@@ -1,3 +1,4 @@
+import 'package:fish_rice/data/default_models.dart';
 import 'package:fish_rice/logic/calculator.dart';
 import 'package:fish_rice/models/model_spec.dart';
 import 'package:fish_rice/models/planner_config.dart';
@@ -109,5 +110,16 @@ void main() {
     );
     expect(copy.cacheTtl, CacheTtl.extended);
     expect(PlannerConfig.fromJson(const {}).cacheTtl, CacheTtl.standard);
+  });
+
+  test('上下文窗口可序列化并覆盖大部分内置模型', () {
+    final copy = ModelSpec.fromJson(
+      model.copyWith(contextWindow: 1000000).toJson(),
+    );
+    expect(copy.contextWindow, 1000000);
+    expect(
+      kDefaultModels.where((item) => item.contextWindow != null).length,
+      greaterThanOrEqualTo(30),
+    );
   });
 }
