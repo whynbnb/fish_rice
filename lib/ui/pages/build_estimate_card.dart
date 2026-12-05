@@ -41,6 +41,27 @@ class BuildEstimateCard extends StatelessWidget {
       );
     }
 
+    if (plan.usages.isEmpty && plan.freeModels.isNotEmpty) {
+      return GlassCard(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionHeader(title: '能做什么'),
+            const SizedBox(height: 10),
+            Text(
+              '免费模型不消耗预算，任务量不受预算限制。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: scheme.onSurface.withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final estimates = buildEstimates(plan.totalTasks);
     final unitLabel = plan.mode == CalcMode.perTask ? '个任务' : '次请求';
     return GlassCard(

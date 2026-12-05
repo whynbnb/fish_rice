@@ -31,13 +31,20 @@ class ComparePage extends StatelessWidget {
         models: state.visibleModels,
         allModels: state.models,
       );
-      if (result.usages.isEmpty) continue;
-      entries.add(_CompareEntry(model: model, result: result));
+      final isFree = result.usages.isEmpty && result.freeModels.isNotEmpty;
+      if (result.usages.isEmpty && !isFree) continue;
+      entries.add(_CompareEntry(model: model, result: result, isFree: isFree));
     }
-    entries.sort(
-      (a, b) => b.result.totalTokens.compareTo(a.result.totalTokens),
-    );
-    final maxTokens = entries.isEmpty ? 0.0 : entries.first.result.totalTokens;
+    entries.sort((a, b) {
+      if (a.isFree != b.isFree) return a.isFree ? -1 : 1;
+      return b.result.totalTokens.compareTo(a.result.totalTokens);
+    });
+    var maxTokens = 0.0;
+    for (final entry in entries) {
+      if (!entry.isFree && entry.result.totalTokens > maxTokens) {
+        maxTokens = entry.result.totalTokens;
+      }
+    }
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -112,8 +119,13 @@ class ComparePage extends StatelessWidget {
 class _CompareEntry {
   final ModelSpec model;
   final PlanResult result;
+  final bool isFree;
 
-  const _CompareEntry({required this.model, required this.result});
+  const _CompareEntry({
+    required this.model,
+    required this.result,
+    required this.isFree,
+  });
 }
 
 class _ParamSummary extends StatelessWidget {
@@ -202,11 +214,47 @@ class _CompareRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final usage = entry.result.usages.first;
     final color = AppColors.modelColor(
       entry.model.colorIndex,
       Theme.of(context).brightness,
     );
+
+    if (entry.isFree) {
+      return Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              entry.model.name,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+          if (entry.model.vendor.isNotEmpty)
+            Text(
+              entry.model.vendor,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: scheme.onSurface.withValues(alpha: 0.4),
+              ),
+            ),
+          const SizedBox(width: 10),
+          const Pill(text: '免费', color: AppColors.aqua),
+          const SizedBox(width: 12),
+          const Text(
+            '∞ tokens',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ],
+      );
+    }
+
+    final usage = entry.result.usages.first;
     final factor = maxTokens <= 0
         ? 0.0
         : (usage.totalTokens / maxTokens).clamp(0.015, 1.0);
@@ -416,7 +464,9 @@ class _PriceDataRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pricing = resolvedPricing(entry.model, config);
-    final usage = entry.result.usages.first;
+    final usage = entry.result.usages.isEmpty
+        ? null
+        : entry.result.usages.first;
     final color = AppColors.modelColor(
       entry.model.colorIndex,
       Theme.of(context).brightness,
@@ -478,7 +528,9 @@ class _PriceDataRow extends StatelessWidget {
         Expanded(
           flex: 2,
           child: Text(
-            formatUnitPrice(usage.unitCostPerMillion, config.currency),
+            usage == null
+                ? '免费'
+                : formatUnitPrice(usage.unitCostPerMillion, config.currency),
             textAlign: TextAlign.right,
             style: cellStyle.copyWith(
               fontWeight: FontWeight.w700,

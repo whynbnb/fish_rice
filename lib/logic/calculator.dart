@@ -52,6 +52,7 @@ class ModelUsage {
 
 class PlanResult {
   final List<ModelUsage> usages;
+  final List<ModelSpec> freeModels;
   final double budget;
   final double totalTokens;
   final double totalInput;
@@ -72,6 +73,7 @@ class PlanResult {
 
   const PlanResult({
     required this.usages,
+    this.freeModels = const [],
     required this.budget,
     required this.totalTokens,
     required this.totalInput,
@@ -91,7 +93,7 @@ class PlanResult {
     required this.turnsPerTask,
   });
 
-  bool get isEmpty => usages.isEmpty || totalTokens <= 0;
+  bool get isEmpty => totalTokens <= 0 && freeModels.isEmpty;
 
   double get cacheHitRate => totalInput <= 0 ? 0 : totalCached / totalInput;
 
@@ -391,7 +393,7 @@ class UnitEstimate {
     this.cacheHitRate = 0,
   });
 
-  bool get isValid => cost > 0 && tokens > 0;
+  bool get isValid => tokens > 0;
 }
 
 UnitEstimate estimateUnit(ModelSpec model, PlannerConfig config) {
@@ -423,7 +425,7 @@ class UsageCostEstimate {
     required this.requests,
   });
 
-  bool get isValid => cost > 0 && tokens > 0;
+  bool get isValid => tokens > 0;
 }
 
 UsageCostEstimate estimateUsageCost({
@@ -467,6 +469,8 @@ PlanResult computePlan({
   final shares = <String, double>{};
   final unitCosts = <String, double>{};
   final profiles = <String, _UnitProfile>{};
+  final freeModels = <ModelSpec>[];
+  final seenFree = <String>{};
   var weightedUnit = 0.0;
 
   for (final entry in entries) {
@@ -491,7 +495,12 @@ PlanResult computePlan({
     final unitCost = unitCosts[model.id]!;
     final profile = profiles[model.id]!;
     final tokensPerUnit = profile.totalTokens;
-    if (unitCost <= 0 || tokensPerUnit <= 0) continue;
+    if (unitCost <= 0 || tokensPerUnit <= 0) {
+      if (unitCost <= 0 && tokensPerUnit > 0 && seenFree.add(model.id)) {
+        freeModels.add(model);
+      }
+      continue;
+    }
 
     final tokens = config.mixMode == MixMode.budgetShare
         ? (budget * share) / unitCost * 1e6
@@ -545,6 +554,7 @@ PlanResult computePlan({
 
   return PlanResult(
     usages: usages,
+    freeModels: freeModels,
     budget: budget,
     totalTokens: totalTokens,
     totalInput: totalInput,

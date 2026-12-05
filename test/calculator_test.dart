@@ -236,6 +236,52 @@ void main() {
     expect(plan.cacheSavings, lessThan(usage.cachedInputTokens * 0.9 / 1e6));
   });
 
+  test('免费模型被单独标记而不是静默丢弃', () {
+    final base = models.firstWhere((m) => m.id == kBaseModelId);
+    const free = ModelSpec(
+      id: 'free-test',
+      name: 'Free Test',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing.zero,
+      peakMultiplier: 1,
+    );
+    final plan = computePlan(
+      config: baseConfig(
+        mix: const [
+          MixEntry(modelId: kBaseModelId, weight: 1),
+          MixEntry(modelId: 'free-test', weight: 1),
+        ],
+      ),
+      models: [base, free],
+    );
+
+    expect(plan.usages.any((usage) => usage.model.id == 'free-test'), isFalse);
+    expect(plan.freeModels.single.id, 'free-test');
+    expect(plan.totalTokens, greaterThan(0));
+  });
+
+  test('只有免费模型时计划仍被视为可用', () {
+    const free = ModelSpec(
+      id: 'free-only',
+      name: 'Free Only',
+      vendor: 'Test',
+      cny: TokenPricing.zero,
+      usd: TokenPricing.zero,
+      peakMultiplier: 1,
+    );
+    final plan = computePlan(
+      config: baseConfig(
+        mix: const [MixEntry(modelId: 'free-only', weight: 1)],
+      ),
+      models: const [free],
+    );
+
+    expect(plan.isEmpty, isFalse);
+    expect(plan.freeModels.single.id, 'free-only');
+    expect(plan.totalTokens, 0);
+  });
+
   test('人民币价格独立生效', () {
     const custom = ModelSpec(
       id: 'cny-test',

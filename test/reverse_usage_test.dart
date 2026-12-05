@@ -62,7 +62,7 @@ void main() {
     expect(result.requests, closeTo(5000, 1e-9));
   });
 
-  test('免费模型没有有效成本估算', () {
+  test('免费模型成本为 0 但仍然有效', () {
     const free = ModelSpec(
       id: 'free',
       name: 'Free',
@@ -76,6 +76,8 @@ void main() {
       config: config(),
       targetUnits: 10000,
     );
-    expect(result.isValid, isFalse);
+    expect(result.isValid, isTrue);
+    expect(result.cost, 0);
+    expect(result.tokens, greaterThan(0));
   });
 }

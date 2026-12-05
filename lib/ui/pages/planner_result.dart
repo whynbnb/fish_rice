@@ -35,6 +35,41 @@ class PlanResultCard extends StatelessWidget {
       );
     }
 
+    if (plan.usages.isEmpty && plan.freeModels.isNotEmpty) {
+      return GlassCard(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionHeader(title: '可用 token'),
+            const SizedBox(height: 10),
+            Text(
+              '∞ tokens',
+              style: TextStyle(
+                fontSize: 42,
+                height: 1.05,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.6,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '本次混搭只包含免费模型：'
+              '${plan.freeModels.map((model) => model.name).join('、')}。'
+              '不消耗预算，token 不限。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: 0.55),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final cacheCost = plan.usages.fold<double>(0, (s, u) => s + u.cacheCost);
     final range = tokenRange(
       config: config,
@@ -537,7 +572,7 @@ class PlanBreakdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (plan.usages.isEmpty) {
+    if (plan.usages.isEmpty && plan.freeModels.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -563,6 +598,19 @@ class PlanBreakdownCard extends StatelessWidget {
               mode: plan.mode,
             ),
             if (i != plan.usages.length - 1) const SizedBox(height: 14),
+          ],
+          if (plan.freeModels.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              '免费模型：'
+              '${plan.freeModels.map((model) => model.name).join('、')}'
+              '（不消耗预算，token 不限）',
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.45,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           Divider(color: scheme.outlineVariant.withValues(alpha: 0.5)),
