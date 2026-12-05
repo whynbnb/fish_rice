@@ -160,6 +160,43 @@ class AppState extends ChangeNotifier {
     _changed();
   }
 
+  void setCalcMode(CalcMode mode) {
+    if (config.calcMode == mode) return;
+    config = config.copyWith(calcMode: mode);
+    _changed();
+  }
+
+  void setTurnsPerTask(double value) {
+    final turns = value.round().clamp(1, 1000);
+    config = config.copyWith(
+      turnsPerTask: turns,
+      compactionTurn: config.compactionTurn.clamp(1, turns),
+    );
+    _changed();
+  }
+
+  void setContextGrowthPerTurn(double value) {
+    config = config.copyWith(contextGrowthPerTurn: value < 0 ? 0 : value);
+    _changed();
+  }
+
+  void setCompactionEnabled(bool enabled) {
+    config = config.copyWith(compactionEnabled: enabled);
+    _changed();
+  }
+
+  void setCompactionTurn(double value) {
+    config = config.copyWith(
+      compactionTurn: value.round().clamp(1, config.turnsPerTask),
+    );
+    _changed();
+  }
+
+  void setCompactedContextTokens(double value) {
+    config = config.copyWith(compactedContextTokens: value < 1 ? 1 : value);
+    _changed();
+  }
+
   void setInputPerRequest(double value) {
     config = config.copyWith(
       profileId: kCustomProfileId,

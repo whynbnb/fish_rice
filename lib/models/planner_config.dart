@@ -27,6 +27,17 @@ enum CacheTtl {
       this == CacheTtl.standard ? '5 分钟 / 30 分钟' : '1 小时 / 12 小时';
 }
 
+/// 计算口径：按单次请求，或按一个多轮的 agent 任务。
+enum CalcMode {
+  perRequest,
+  perTask;
+
+  String get label => this == CalcMode.perRequest ? '按请求' : '按任务';
+
+  String get hint =>
+      this == CalcMode.perRequest ? '每条请求使用固定输入输出' : '一个任务包含多轮，上下文随轮次增长，可启用压缩';
+}
+
 class MixEntry {
   final String modelId;
   final double weight;
@@ -57,6 +68,12 @@ class PlannerConfig {
   final int periodDays;
   final MixMode mixMode;
   final CacheTtl cacheTtl;
+  final CalcMode calcMode;
+  final int turnsPerTask;
+  final double contextGrowthPerTurn;
+  final bool compactionEnabled;
+  final int compactionTurn;
+  final double compactedContextTokens;
   final List<MixEntry> mix;
 
   const PlannerConfig({
@@ -72,6 +89,12 @@ class PlannerConfig {
     this.periodDays = 30,
     this.mixMode = MixMode.budgetShare,
     this.cacheTtl = CacheTtl.standard,
+    this.calcMode = CalcMode.perRequest,
+    this.turnsPerTask = 10,
+    this.contextGrowthPerTurn = 2000,
+    this.compactionEnabled = false,
+    this.compactionTurn = 8,
+    this.compactedContextTokens = 8000,
     this.mix = const [],
   });
 
@@ -88,6 +111,12 @@ class PlannerConfig {
     int? periodDays,
     MixMode? mixMode,
     CacheTtl? cacheTtl,
+    CalcMode? calcMode,
+    int? turnsPerTask,
+    double? contextGrowthPerTurn,
+    bool? compactionEnabled,
+    int? compactionTurn,
+    double? compactedContextTokens,
     List<MixEntry>? mix,
   }) => PlannerConfig(
     profileId: profileId ?? this.profileId,
@@ -102,6 +131,13 @@ class PlannerConfig {
     periodDays: periodDays ?? this.periodDays,
     mixMode: mixMode ?? this.mixMode,
     cacheTtl: cacheTtl ?? this.cacheTtl,
+    calcMode: calcMode ?? this.calcMode,
+    turnsPerTask: turnsPerTask ?? this.turnsPerTask,
+    contextGrowthPerTurn: contextGrowthPerTurn ?? this.contextGrowthPerTurn,
+    compactionEnabled: compactionEnabled ?? this.compactionEnabled,
+    compactionTurn: compactionTurn ?? this.compactionTurn,
+    compactedContextTokens:
+        compactedContextTokens ?? this.compactedContextTokens,
     mix: mix ?? this.mix,
   );
 
@@ -118,6 +154,12 @@ class PlannerConfig {
     'periodDays': periodDays,
     'mixMode': mixMode.name,
     'cacheTtl': cacheTtl.name,
+    'calcMode': calcMode.name,
+    'turnsPerTask': turnsPerTask,
+    'contextGrowthPerTurn': contextGrowthPerTurn,
+    'compactionEnabled': compactionEnabled,
+    'compactionTurn': compactionTurn,
+    'compactedContextTokens': compactedContextTokens,
     'mix': [for (final entry in mix) entry.toJson()],
   };
 
@@ -158,6 +200,27 @@ class PlannerConfig {
         (ttl) => ttl.name == json['cacheTtl'],
         orElse: () => CacheTtl.standard,
       ),
+      calcMode: CalcMode.values.firstWhere(
+        (mode) => mode.name == json['calcMode'],
+        orElse: () => CalcMode.perRequest,
+      ),
+      turnsPerTask: ((json['turnsPerTask'] as num?)?.toInt() ?? 10).clamp(
+        1,
+        1000,
+      ),
+      contextGrowthPerTurn: _asDouble(
+        json['contextGrowthPerTurn'],
+        2000,
+      ).clamp(0, 1e7),
+      compactionEnabled: json['compactionEnabled'] == true,
+      compactionTurn: ((json['compactionTurn'] as num?)?.toInt() ?? 8).clamp(
+        1,
+        1000,
+      ),
+      compactedContextTokens: _asDouble(
+        json['compactedContextTokens'],
+        8000,
+      ).clamp(1, 1e7),
       mix: mix,
     );
   }

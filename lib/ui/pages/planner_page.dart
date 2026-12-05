@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../data/call_profiles.dart';
+import '../../logic/calculator.dart';
 import '../../models/model_spec.dart';
 import '../../models/planner_config.dart';
 import '../../state/app_state.dart';
@@ -246,6 +247,8 @@ class _ParamsCard extends StatelessWidget {
     final input = config.inputPerRequest;
     final output = config.outputPerRequest;
     final ratio = output <= 0 ? 0.0 : input / output;
+    final taskInput = sessionInputTokens(config);
+    final taskOutput = config.outputPerRequest * config.turnsPerTask;
 
     return GlassCard(
       padding: const EdgeInsets.all(22),
@@ -307,6 +310,35 @@ class _ParamsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Text(
+                      '计算口径',
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                    const InfoHint(
+                      message: '按请求：每条请求使用固定输入输出。按任务：模拟一个多轮 agent 任务，上下文随轮次增长，可启用压缩。',
+                    ),
+                  ],
+                ),
+              ),
+              SegmentedButton<CalcMode>(
+                segments: const [
+                  ButtonSegment(value: CalcMode.perRequest, label: Text('按请求')),
+                  ButtonSegment(value: CalcMode.perTask, label: Text('按任务')),
+                ],
+                selected: {config.calcMode},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) =>
+                    state.setCalcMode(selection.first),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           LabeledSlider(
             label: '理论缓存命中率',
             valueText: formatPercent(config.cacheHitRate, decimals: 0),
@@ -359,35 +391,141 @@ class _ParamsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: TokenField(
-                  label: '典型输入',
-                  value: input,
-                  icon: Icons.download_rounded,
-                  onChanged: state.setInputPerRequest,
+          if (config.calcMode == CalcMode.perTask) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TokenField(
+                    label: '初始上下文',
+                    value: input,
+                    icon: Icons.download_rounded,
+                    onChanged: state.setInputPerRequest,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TokenField(
-                  label: '典型输出',
-                  value: output,
-                  icon: Icons.upload_rounded,
-                  onChanged: state.setOutputPerRequest,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TokenField(
+                    label: '每轮输出',
+                    value: output,
+                    icon: Icons.upload_rounded,
+                    onChanged: state.setOutputPerRequest,
+                  ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TokenField(
+                    label: '每任务轮次',
+                    value: config.turnsPerTask.toDouble(),
+                    suffix: '轮',
+                    icon: Icons.repeat_rounded,
+                    onChanged: state.setTurnsPerTask,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TokenField(
+                    label: '每轮新增上下文',
+                    value: config.contextGrowthPerTurn,
+                    icon: Icons.trending_up_rounded,
+                    onChanged: state.setContextGrowthPerTurn,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Text(
+                        '启用上下文压缩',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          color: scheme.onSurface.withValues(alpha: 0.62),
+                        ),
+                      ),
+                      const InfoHint(
+                        message: '压缩会用一次摘要调用替换历史上下文，减少后续重发；压缩本身也计入成本。',
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: config.compactionEnabled,
+                  onChanged: state.setCompactionEnabled,
+                ),
+              ],
+            ),
+            if (config.compactionEnabled) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: TokenField(
+                      label: '压缩轮次',
+                      value: config.compactionTurn.toDouble(),
+                      suffix: '轮',
+                      icon: Icons.compress_rounded,
+                      onChanged: state.setCompactionTurn,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TokenField(
+                      label: '压缩后上下文',
+                      value: config.compactedContextTokens,
+                      icon: Icons.data_usage_rounded,
+                      onChanged: state.setCompactedContextTokens,
+                    ),
+                  ),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '每条请求约 ${formatTokens(input + output)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontSize: 11.5,
-              color: scheme.onSurface.withValues(alpha: 0.45),
+            const SizedBox(height: 10),
+            Text(
+              '每任务约 ${formatTokens(taskInput + taskOutput)} tokens'
+              '（输入 ${formatTokens(taskInput)} / 输出 ${formatTokens(taskOutput)}）'
+              ' · ${config.turnsPerTask} 轮',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
             ),
-          ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TokenField(
+                    label: '典型输入',
+                    value: input,
+                    icon: Icons.download_rounded,
+                    onChanged: state.setInputPerRequest,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TokenField(
+                    label: '典型输出',
+                    value: output,
+                    icon: Icons.upload_rounded,
+                    onChanged: state.setOutputPerRequest,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '每条请求约 ${formatTokens(input + output)} tokens，输入:输出 ≈ ${formatRatio(ratio)}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
+                color: scheme.onSurface.withValues(alpha: 0.45),
+              ),
+            ),
+          ],
           if (state.plan.usages.any((usage) => usage.longContext)) ...[
             const SizedBox(height: 8),
             Pill(

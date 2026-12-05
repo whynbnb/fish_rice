@@ -121,6 +121,7 @@ class _ParamSummary extends StatelessWidget {
     final items = [
       ('预算', formatMoney(config.budget, config.currency)),
       ('币种', config.currency.code),
+      ('口径', config.calcMode.label),
       ('缓存率', formatPercent(config.cacheHitRate, decimals: 0)),
       ('缓存 TTL', config.cacheTtl.label),
       (
@@ -292,7 +293,10 @@ class _CompareRow extends StatelessWidget {
         Row(
           children: [
             Text(
-              '${formatTokens(usage.requests)} 次请求',
+              entry.result.mode == CalcMode.perTask
+                  ? '${formatTokens(usage.tasks)} 个任务 · '
+                        '${formatTokens(usage.requests)} 轮'
+                  : '${formatTokens(usage.requests)} 次请求',
               style: TextStyle(
                 fontSize: 10.5,
                 color: scheme.onSurface.withValues(alpha: 0.45),

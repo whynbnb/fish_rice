@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../logic/calculator.dart';
 import '../../models/model_spec.dart';
+import '../../models/planner_config.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -41,12 +42,16 @@ class PlanResultCard extends StatelessWidget {
     );
     final missCost = plan.usages.fold<double>(0, (s, u) => s + u.missCost);
     final outputCost = plan.usages.fold<double>(0, (s, u) => s + u.outputCost);
-    final totalCost = cacheCost + writeCost + missCost + outputCost;
+    final compactionCost = plan.compactionCost;
+    final totalCost =
+        cacheCost + writeCost + missCost + outputCost + compactionCost;
     final costParts = [
       _CostPart('缓存输入', cacheCost, const Color(0xFF4FD1C5)),
       if (writeCost > 0) _CostPart('缓存写入', writeCost, const Color(0xFFB08CFF)),
       _CostPart('未命中输入', missCost, const Color(0xFF8AA4FF)),
       _CostPart('输出', outputCost, AppColors.orange),
+      if (compactionCost > 0)
+        _CostPart('压缩', compactionCost, const Color(0xFFFF8A9B)),
     ];
     final periodLabel = config.periodDays <= 0
         ? '一次性'
@@ -169,7 +174,12 @@ class PlanResultCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '≈ ${formatTokens(plan.totalRequests)} 次请求 · 每天 ${formatTokens(plan.dailyTokens)} tokens',
+            plan.mode == CalcMode.perTask
+                ? '≈ ${formatTokens(plan.totalTasks)} 个任务 · '
+                      '${formatTokens(plan.totalRequests)} 轮 · '
+                      '每天 ${formatTokens(plan.dailyTokens)} tokens'
+                : '≈ ${formatTokens(plan.totalRequests)} 次请求 · '
+                      '每天 ${formatTokens(plan.dailyTokens)} tokens',
             style: TextStyle(
               fontSize: 12.5,
               color: Colors.white.withValues(alpha: 0.62),
@@ -536,6 +546,7 @@ class PlanBreakdownCard extends StatelessWidget {
               usage: plan.usages[i],
               currency: state.config.currency,
               totalTokens: plan.totalTokens,
+              mode: plan.mode,
             ),
             if (i != plan.usages.length - 1) const SizedBox(height: 14),
           ],
@@ -570,11 +581,13 @@ class _UsageRow extends StatelessWidget {
   final ModelUsage usage;
   final Currency currency;
   final double totalTokens;
+  final CalcMode mode;
 
   const _UsageRow({
     required this.usage,
     required this.currency,
     required this.totalTokens,
+    required this.mode,
   });
 
   @override
@@ -639,7 +652,10 @@ class _UsageRow extends StatelessWidget {
         Row(
           children: [
             Text(
-              '${formatTokens(usage.requests)} 次请求',
+              mode == CalcMode.perTask
+                  ? '${formatTokens(usage.tasks)} 个任务 · '
+                        '${formatTokens(usage.requests)} 轮'
+                  : '${formatTokens(usage.requests)} 次请求',
               style: TextStyle(
                 fontSize: 10.5,
                 color: scheme.onSurface.withValues(alpha: 0.48),

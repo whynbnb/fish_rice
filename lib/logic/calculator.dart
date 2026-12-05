@@ -8,7 +8,12 @@ class ModelUsage {
   final ModelSpec model;
   final double share;
   final double spend;
+
+  /// API 调用次数。按任务模式下，等于任务数 × 每任务轮次。
   final double requests;
+
+  /// 任务数。按请求模式下等于请求数。
+  final double tasks;
   final double inputTokens;
   final double cachedInputTokens;
   final double uncachedInputTokens;
@@ -20,6 +25,7 @@ class ModelUsage {
   final double cacheWriteCost;
   final double missCost;
   final double outputCost;
+  final double compactionCost;
   final bool longContext;
 
   const ModelUsage({
@@ -27,6 +33,7 @@ class ModelUsage {
     required this.share,
     required this.spend,
     required this.requests,
+    required this.tasks,
     required this.inputTokens,
     required this.cachedInputTokens,
     required this.uncachedInputTokens,
@@ -38,6 +45,7 @@ class ModelUsage {
     required this.cacheWriteCost,
     required this.missCost,
     required this.outputCost,
+    this.compactionCost = 0,
     this.longContext = false,
   });
 }
@@ -50,12 +58,17 @@ class PlanResult {
   final double totalCached;
   final double totalOutput;
   final double totalRequests;
+  final double totalTasks;
   final double totalSpend;
+  final double compactionCost;
   final int days;
   final double dailyTokens;
+  final double dailyTasks;
   final double blendedUnitCost;
   final double blendedMultiplier;
   final double cacheSavings;
+  final CalcMode mode;
+  final int turnsPerTask;
 
   const PlanResult({
     required this.usages,
@@ -65,12 +78,17 @@ class PlanResult {
     required this.totalCached,
     required this.totalOutput,
     required this.totalRequests,
+    required this.totalTasks,
     required this.totalSpend,
+    required this.compactionCost,
     required this.days,
     required this.dailyTokens,
+    required this.dailyTasks,
     required this.blendedUnitCost,
     required this.blendedMultiplier,
     required this.cacheSavings,
+    required this.mode,
+    required this.turnsPerTask,
   });
 
   bool get isEmpty => usages.isEmpty || totalTokens <= 0;
@@ -80,6 +98,9 @@ class PlanResult {
   /// 每个模型平均每条请求的 token 数（用于展示）。
   double get tokensPerRequest =>
       totalRequests <= 0 ? 0 : totalTokens / totalRequests;
+
+  /// 每个任务平均消耗的 token 数。
+  double get tokensPerTask => totalTasks <= 0 ? 0 : totalTokens / totalTasks;
 }
 
 /// 价格系数：峰谷时段加权后，再应用模型倍率。
@@ -92,41 +113,171 @@ double priceScale(ModelSpec model, PlannerConfig config) {
   return timeFactor * model.priceMultiplier;
 }
 
-double _requestInput(PlannerConfig config) =>
-    math.max(1.0, config.inputPerRequest);
-
-/// 当前请求大小下，模型实际使用的价目表（含长上下文档位）。
-TokenPricing resolvedPricing(ModelSpec model, PlannerConfig config) =>
-    model.pricingFor(config.currency, inputTokens: _requestInput(config));
-
-/// 当前请求是否触发模型的长上下文档位。
-bool usesLongContextPricing(ModelSpec model, PlannerConfig config) =>
-    model.usesLongContext(_requestInput(config));
-
-/// 有效输入单价（把缓存命中率折算进去），单位：币种 / 百万 token。
-double effectiveInputUnit(ModelSpec model, PlannerConfig config) {
-  final pricing = resolvedPricing(model, config);
-  final scale = priceScale(model, config);
-  final cachePrice = pricing.cacheInput * scale;
-  final cacheWritePrice =
-      pricing.writePrice(extended: config.cacheTtl == CacheTtl.extended) *
-      scale;
-  final inputPrice = pricing.input * scale;
-  final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
-  final missUnit = (1 - writeShare) * inputPrice + writeShare * cacheWritePrice;
-  return config.cacheHitRate * cachePrice +
-      (1 - config.cacheHitRate) * missUnit;
+/// 当前口径下可能出现的最大单轮上下文，用于判断长上下文档位。
+double maxContextTokens(PlannerConfig config) {
+  final initial = math.max(1.0, config.inputPerRequest);
+  if (config.calcMode == CalcMode.perRequest) return initial;
+  final turns = math.max(1, config.turnsPerTask);
+  final growth = math.max(0.0, config.contextGrowthPerTurn);
+  final plainMax = initial + growth * (turns - 1);
+  if (!config.compactionEnabled) return plainMax;
+  final compactTurn = config.compactionTurn.clamp(1, turns);
+  final before = initial + growth * (compactTurn - 1);
+  final compacted = math.max(1.0, config.compactedContextTokens);
+  final after = compacted + growth * (turns - compactTurn);
+  return math.max(math.max(before, after), initial);
 }
 
-/// 混合单价：按典型输入/输出比例折算，单位：币种 / 百万 token。
+/// 当前口径下，模型实际使用的价目表（含长上下文档位）。
+TokenPricing resolvedPricing(ModelSpec model, PlannerConfig config) =>
+    model.pricingFor(config.currency, inputTokens: maxContextTokens(config));
+
+/// 当前口径是否触发模型的长上下文档位。
+bool usesLongContextPricing(ModelSpec model, PlannerConfig config) =>
+    model.usesLongContext(maxContextTokens(config));
+
+/// 按任务模式下，一个任务累计发送的输入 token 数（不含缓存折算）。
+double sessionInputTokens(PlannerConfig config) {
+  if (config.calcMode != CalcMode.perTask) {
+    return math.max(1.0, config.inputPerRequest);
+  }
+  final count = math.max(1, config.turnsPerTask);
+  final growth = math.max(0.0, config.contextGrowthPerTurn);
+  final compactTurn = config.compactionTurn.clamp(1, count);
+  var context = math.max(1.0, config.inputPerRequest);
+  var total = 0.0;
+  for (var turn = 1; turn <= count; turn++) {
+    if (config.compactionEnabled && turn == compactTurn) {
+      context = math.max(1.0, config.compactedContextTokens);
+    }
+    total += context;
+    context += growth;
+  }
+  return total;
+}
+
+class _UnitProfile {
+  final double cost;
+  final double inputTokens;
+  final double outputTokens;
+  final double cachedTokens;
+  final double cacheCost;
+  final double cacheWriteCost;
+  final double missCost;
+  final double outputCost;
+  final double compactionCost;
+  final double cacheSavings;
+  final double turns;
+  final bool longContext;
+
+  const _UnitProfile({
+    required this.cost,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.cachedTokens,
+    required this.cacheCost,
+    required this.cacheWriteCost,
+    required this.missCost,
+    required this.outputCost,
+    required this.compactionCost,
+    required this.cacheSavings,
+    required this.turns,
+    required this.longContext,
+  });
+
+  double get totalTokens => inputTokens + outputTokens;
+
+  double get unitCostPerMillion =>
+      totalTokens <= 0 ? 0 : cost / totalTokens * 1e6;
+}
+
+/// 计算一个「单位」（一条请求或一个任务）的成本与 token 构成。
+_UnitProfile _profileFor(ModelSpec model, PlannerConfig config) {
+  final scale = priceScale(model, config);
+  final cacheRate = config.cacheHitRate.clamp(0.0, 1.0);
+  final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
+  final extended = config.cacheTtl == CacheTtl.extended;
+  final outputPerTurn = math.max(0.0, config.outputPerRequest);
+
+  var cacheCost = 0.0;
+  var cacheWriteCost = 0.0;
+  var missCost = 0.0;
+  var outputCost = 0.0;
+  var compactionCost = 0.0;
+  var cacheSavings = 0.0;
+  var inputTokens = 0.0;
+  var cachedTokens = 0.0;
+  var longContext = false;
+
+  void consume(double context) {
+    final pricing = model.pricingFor(config.currency, inputTokens: context);
+    final cachePrice = pricing.cacheInput * scale;
+    final writePrice = pricing.writePrice(extended: extended) * scale;
+    final inputPrice = pricing.input * scale;
+    final outputPrice = pricing.output * scale;
+    final cached = context * cacheRate;
+    final uncached = context - cached;
+    final writeTokens = uncached * writeShare;
+    final missTokens = uncached - writeTokens;
+    inputTokens += context;
+    cachedTokens += cached;
+    cacheCost += cached * cachePrice / 1e6;
+    cacheWriteCost += writeTokens * writePrice / 1e6;
+    missCost += missTokens * inputPrice / 1e6;
+    outputCost += outputPerTurn * outputPrice / 1e6;
+    cacheSavings += cached * (inputPrice - cachePrice) / 1e6;
+    longContext = longContext || model.usesLongContext(context);
+  }
+
+  void addCompaction(double context) {
+    final pricing = model.pricingFor(config.currency, inputTokens: context);
+    final inputPrice = pricing.input * scale;
+    final outputPrice = pricing.output * scale;
+    final summary = math.max(1.0, config.compactedContextTokens);
+    compactionCost += context * inputPrice / 1e6 + summary * outputPrice / 1e6;
+    longContext = longContext || model.usesLongContext(context);
+  }
+
+  final double turns;
+  if (config.calcMode == CalcMode.perTask) {
+    final count = math.max(1, config.turnsPerTask);
+    turns = count.toDouble();
+    final growth = math.max(0.0, config.contextGrowthPerTurn);
+    final compactTurn = config.compactionTurn.clamp(1, count);
+    var context = math.max(1.0, config.inputPerRequest);
+    for (var turn = 1; turn <= count; turn++) {
+      if (config.compactionEnabled && turn == compactTurn) {
+        addCompaction(context);
+        context = math.max(1.0, config.compactedContextTokens);
+      }
+      consume(context);
+      context += growth;
+    }
+  } else {
+    turns = 1;
+    consume(math.max(1.0, config.inputPerRequest));
+  }
+
+  return _UnitProfile(
+    cost: cacheCost + cacheWriteCost + missCost + outputCost + compactionCost,
+    inputTokens: inputTokens,
+    outputTokens: outputPerTurn * turns,
+    cachedTokens: cachedTokens,
+    cacheCost: cacheCost,
+    cacheWriteCost: cacheWriteCost,
+    missCost: missCost,
+    outputCost: outputCost,
+    compactionCost: compactionCost,
+    cacheSavings: cacheSavings,
+    turns: turns,
+    longContext: longContext,
+  );
+}
+
+/// 有效单价：一个单位的总成本折算到每百万 token。
 double effectiveUnitCost(ModelSpec model, PlannerConfig config) {
-  final input = math.max(1.0, config.inputPerRequest);
-  final output = math.max(0.0, config.outputPerRequest);
-  final total = input + output;
-  final pricing = resolvedPricing(model, config);
-  final outputPrice = pricing.output * priceScale(model, config);
-  return (input * effectiveInputUnit(model, config) + output * outputPrice) /
-      total;
+  final profile = _profileFor(model, config);
+  return profile.unitCostPerMillion;
 }
 
 PlanResult computePlan({
@@ -140,24 +291,23 @@ PlanResult computePlan({
   ];
   final totalWeight = entries.fold<double>(0, (sum, e) => sum + e.weight);
   final budget = math.max(0.0, config.budget);
-  final inputPerRequest = math.max(1.0, config.inputPerRequest);
-  final outputPerRequest = math.max(0.0, config.outputPerRequest);
-  final perRequest = inputPerRequest + outputPerRequest;
-  final cacheRate = config.cacheHitRate.clamp(0.0, 1.0);
 
   final base = byId[kBaseModelId] ?? (models.isNotEmpty ? models.first : null);
   final baseUnit = base == null ? 0.0 : effectiveUnitCost(base, config);
 
   final shares = <String, double>{};
   final unitCosts = <String, double>{};
+  final profiles = <String, _UnitProfile>{};
   var weightedUnit = 0.0;
 
   for (final entry in entries) {
     final model = byId[entry.modelId]!;
     final share = totalWeight <= 0 ? 0.0 : entry.weight / totalWeight;
-    final unitCost = effectiveUnitCost(model, config);
+    final profile = _profileFor(model, config);
+    final unitCost = profile.unitCostPerMillion;
     shares[model.id] = share;
     unitCosts[model.id] = unitCost;
+    profiles[model.id] = profile;
     weightedUnit += share * unitCost;
   }
 
@@ -170,39 +320,25 @@ PlanResult computePlan({
     final model = byId[entry.modelId]!;
     final share = shares[model.id]!;
     final unitCost = unitCosts[model.id]!;
-    if (unitCost <= 0) continue;
+    final profile = profiles[model.id]!;
+    final tokensPerUnit = profile.totalTokens;
+    if (unitCost <= 0 || tokensPerUnit <= 0) continue;
 
     final tokens = config.mixMode == MixMode.budgetShare
         ? (budget * share) / unitCost * 1e6
         : usageTotalTokens * share;
-
-    final requests = tokens / perRequest;
-    final inputTokens = tokens * (inputPerRequest / perRequest);
-    final cachedTokens = inputTokens * cacheRate;
-    final outputTokens = tokens * (outputPerRequest / perRequest);
-    final pricing = resolvedPricing(model, config);
-    final scale = priceScale(model, config);
-    final cachePrice = pricing.cacheInput * scale;
-    final cacheWritePrice =
-        pricing.writePrice(extended: config.cacheTtl == CacheTtl.extended) *
-        scale;
-    final inputPrice = pricing.input * scale;
-    final outputPrice = pricing.output * scale;
-    final writeShare = config.cacheWriteShare.clamp(0.0, 1.0);
-
-    final cacheCost = cachedTokens * cachePrice / 1e6;
-    final writeTokens = (inputTokens - cachedTokens) * writeShare;
-    final cacheWriteCost = writeTokens * cacheWritePrice / 1e6;
-    final missCost =
-        (inputTokens - cachedTokens - writeTokens) * inputPrice / 1e6;
-    final outputCost = outputTokens * outputPrice / 1e6;
+    final units = tokens / tokensPerUnit;
+    final inputTokens = tokens * (profile.inputTokens / tokensPerUnit);
+    final cachedTokens = tokens * (profile.cachedTokens / tokensPerUnit);
+    final outputTokens = tokens * (profile.outputTokens / tokensPerUnit);
 
     usages.add(
       ModelUsage(
         model: model,
         share: share,
-        spend: cacheCost + cacheWriteCost + missCost + outputCost,
-        requests: requests,
+        spend: profile.cost * units,
+        requests: units * profile.turns,
+        tasks: units,
         inputTokens: inputTokens,
         cachedInputTokens: cachedTokens,
         uncachedInputTokens: inputTokens - cachedTokens,
@@ -210,11 +346,12 @@ PlanResult computePlan({
         totalTokens: tokens,
         unitCostPerMillion: unitCost,
         multiplier: baseUnit > 0 ? unitCost / baseUnit : 1,
-        cacheCost: cacheCost,
-        cacheWriteCost: cacheWriteCost,
-        missCost: missCost,
-        outputCost: outputCost,
-        longContext: usesLongContextPricing(model, config),
+        cacheCost: profile.cacheCost * units,
+        cacheWriteCost: profile.cacheWriteCost * units,
+        missCost: profile.missCost * units,
+        outputCost: profile.outputCost * units,
+        compactionCost: profile.compactionCost * units,
+        longContext: profile.longContext,
       ),
     );
   }
@@ -227,16 +364,14 @@ PlanResult computePlan({
   final totalCached = sum((u) => u.cachedInputTokens);
   final totalOutput = sum((u) => u.outputTokens);
   final totalRequests = sum((u) => u.requests);
+  final totalTasks = sum((u) => u.tasks);
   final totalSpend = sum((u) => u.spend);
+  final compactionCost = sum((u) => u.compactionCost);
   final days = config.periodDays <= 0 ? 1 : config.periodDays;
 
   final cacheSavings = <double>[
     for (final usage in usages)
-      usage.cachedInputTokens *
-          (resolvedPricing(usage.model, config).input -
-              resolvedPricing(usage.model, config).cacheInput) *
-          priceScale(usage.model, config) /
-          1e6,
+      profiles[usage.model.id]!.cacheSavings * usage.tasks,
   ].fold<double>(0, (a, b) => a + b);
 
   return PlanResult(
@@ -247,13 +382,20 @@ PlanResult computePlan({
     totalCached: totalCached,
     totalOutput: totalOutput,
     totalRequests: totalRequests,
+    totalTasks: totalTasks,
     totalSpend: totalSpend,
+    compactionCost: compactionCost,
     days: days,
     dailyTokens: totalTokens / days,
+    dailyTasks: totalTasks / days,
     blendedUnitCost: totalTokens > 0 ? totalSpend / totalTokens * 1e6 : 0,
     blendedMultiplier: totalTokens > 0
         ? sum((u) => u.multiplier * u.totalTokens) / totalTokens
         : 0,
     cacheSavings: cacheSavings,
+    mode: config.calcMode,
+    turnsPerTask: config.calcMode == CalcMode.perTask
+        ? math.max(1, config.turnsPerTask)
+        : 1,
   );
 }
